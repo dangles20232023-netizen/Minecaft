@@ -94,7 +94,7 @@ const itemInfo={
 };
 const blockIds=new Set(['grass','dirt','stone','sand','wood','leaves','planks','cobble','glass','water','coal_ore','iron_ore','gold_ore','diamond_ore','bedrock','crafting_table','furnace','torch','wool']);
 const hotbarIds=['grass','dirt','stone','wood','planks','cobble','sand','torch','crafting_table'];
-let selected=0,inventory={},blocks=new Map(),meshes=[],mobs=[],particles=[],worldSeed=1,worldTime=.22,health=20,hunger=20,xp=0,level=0,gameStarted=false,locked=false,panelOpen=false,dayTick=0,lastDamage=0,saveTimer=0;
+let selected=0,inventory={},blocks=new Map(),meshes=[],mobs=[],particles=[],worldSeed=1,worldTime=.22,health=20,hunger=20,xp=0,level=0,gameStarted=false,locked=false,panelOpen=false,dayTick=0,lastDamage=0,saveTimer=0,fallStartY=null;
 const SIZE=128,HALF=SIZE/2,KEY=(x,y,z)=>x+','+y+','+z,parse=k=>k.split(',').map(Number),cube=new THREE.BoxGeometry(1,1,1);
 const player={x:0,y:8,z:0,vy:0,ground:false,walk:0};
 const rand=(x,z,s=0)=>{let n=Math.sin(x*127.1+z*311.7+(s+worldSeed)*74.7)*43758.5453;return n-Math.floor(n)};
@@ -257,19 +257,19 @@ function makeCreature(kind){
  }else if(['cow','sheep','pig'].includes(kind)){
   const fur=kind==='cow'?0x8a5b3b:kind==='sheep'?0xe8e3d8:0xe6a0a0;
   // Larger four-legged body, shoulder, rump and neck.
-  box(1.45,1.02,.86,fur,0,1.05,0);box(.52,.72,.62,fur,0,1.28,-.48);
+  box(1.05,.82,.72,fur,0,.94,0);box(.42,.62,.48,fur,0,1.12,-.40);
   if(kind==='cow'){
    // Irregular dark patches and a broad head with horns.
    box(.38,.36,.035,0x30231d,-.38,1.22,-.444);box(.3,.28,.035,0x30231d,.42,.78,-.444);
    box(.34,.3,.035,0xf0e8d7,-.2,1.35,-.448);
-   box(.58,.62,.58,0x8a5b3b,0,1.38,-.79);
+   box(.48,.52,.48,0x8a5b3b,0,1.22,-.70);
    box(.42,.27,.16,0xe9dfc8,0,1.13,-1.12);
    for(const side of [-1,1]){cone(.12,.38,0xe8d9ad,side*.31,1.85,-.75);box(.1,.1,.12,0xeee3cf,side*.39,1.55,-.72)}
    box(.09,.11,.05,0x171717,-.18,1.5,-1.08);box(.09,.11,.05,0x171717,.18,1.5,-1.08);
   }
   if(kind==='sheep'){
    // Square wool tufts keep the sheep in the classic blocky voxel style.
-   for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let iy=0;iy<2;iy++)sphere(.38,.38,.38,0xf5f1e8,ix*.42,1.42+iy*.25,iz*.3);
+   for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)sphere(.27,.28,.27,0xf5f1e8,ix*.29,1.22+((ix+iz+2)%2)*.16,iz*.25);
    box(.48,.48,.48,0x38302b,0,1.35,-.86);
    sphere(.09,.09,.06,0x111111,-.14,1.47,-1.1);sphere(.09,.09,.06,0x111111,.14,1.47,-1.1);
   }
@@ -279,7 +279,7 @@ function makeCreature(kind){
    for(const side of [-1,1])box(.2,.22,.12,fur,side*.31,1.72,-.79);
    sphere(.08,.08,.05,0x211719,-.17,1.53,-1.03);sphere(.08,.08,.05,0x211719,.17,1.53,-1.03);
   }
-  for(const x of [-.48,.48])for(const z of [-.28,.34]){box(.22,.68,.22,0x514236,x,.42,z);box(.23,.12,.24,0x30271f,x,.09,z)}
+  for(const x of [-.34,.34])for(const z of [-.22,.25]){box(.18,.55,.18,0x514236,x,.34,z);box(.19,.1,.2,0x30271f,x,.065,z)}
   const tail=creaturePart(group,new THREE.BoxGeometry(.12,.58,.12),fur,.0,1.0,.55);tail.rotation.x=-.75;
  }else{
   const skin=kind==='zombie'?0x477d48:kind==='skeleton'?0xd8d2bd:0xb98b69,robe=kind==='villager'?0x786047:kind==='skeleton'?0xbab5a8:0x315c91;
@@ -289,7 +289,7 @@ function makeCreature(kind){
   for(const x of [-.46,.46])box(.22,.85,.24,skin,x,1.06,0);
   for(const x of [-.2,.2])box(.22,.7,.24,0x393b49,x,.38,0);
  }
- if(['cow','sheep','pig'].includes(kind))group.scale.setScalar(1.55);
+ if(['cow','sheep','pig'].includes(kind))group.scale.set(1.0,1.0,.92);
  return group;
 }
 spawnMobs=function(){
@@ -448,9 +448,9 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   if(pressed.Space&&player.ground){player.vy=7;player.ground=false}
   const oldY=player.y;player.vy-=19*dt;const nextY=player.y+player.vy*dt;
   if(!collidesAt(player.x,nextY,player.z)){player.y=nextY;player.ground=false}
-  else if(player.vy<0){const surface=groundSurface(player.x,player.z,oldY-1.62);player.y=Number.isFinite(surface)?surface+1.62:oldY;player.vy=0;player.ground=true}else{player.vy=0}
-  const floor=groundSurface(player.x,player.z,player.y-1.62);if(Number.isFinite(floor)&&player.y-1.62<floor){player.y=floor+1.62;player.vy=0;player.ground=true}
-  if(player.y<2){player.y=2;player.vy=0;player.ground=true}
+  else if(player.vy<0){const surface=groundSurface(player.x,player.z,oldY-1.62);player.y=Number.isFinite(surface)?surface+1.62:oldY;player.vy=0;player.ground=true;if(fallStartY!==null){const drop=fallStartY-(player.y-1.62);const damage=Math.max(0,Math.floor(drop)-3);if(damage>0){health=Math.max(0,health-damage);drawHUD();toast('You took '+damage+' fall damage');}fallStartY=null;}}else{player.vy=0}
+  const floor=groundSurface(player.x,player.z,player.y-1.62);if(Number.isFinite(floor)&&player.y-1.62<floor){player.y=floor+1.62;player.vy=0;player.ground=true;if(fallStartY!==null){const drop=fallStartY-floor;const damage=Math.max(0,Math.floor(drop)-3);if(damage>0){health=Math.max(0,health-damage);drawHUD();toast('You took '+damage+' fall damage');}fallStartY=null;}}
+  if(player.y<2){player.y=2;player.vy=0;player.ground=true;fallStartY=null}
   camera.position.set(player.x,player.y,player.z);$('#coords').textContent='X '+Math.floor(player.x)+' · Y '+Math.floor(player.y)+' · Z '+Math.floor(player.z);
   updateMobs(dt);updateSurvival(dt);saveTimer+=dt;if(saveTimer>25){saveGame();saveTimer=0}
  }
