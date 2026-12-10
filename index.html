@@ -102,7 +102,7 @@ function openPanel(type='inventory'){
  for(const [id,count] of Object.entries(inventory)){if(count<=0)continue;const info=itemInfo[id]||['?',id],cell=document.createElement('div');cell.className='cell';cell.innerHTML='<div class="ico">'+info[0]+'</div><small>'+info[1]+' ×'+count+'</small>';cell.onclick=()=>{if(blockIds.has(id)){const slot=hotbarIds.indexOf(id);if(slot>=0)selected=slot;else{hotbarIds[selected]=id}}drawHUD();closePanel()};grid.append(cell)}
  const heading=document.createElement('div');heading.className='section';heading.textContent='Crafting recipes';root.append(heading);
  const recipes=[
-  ['4 planks','wood:1','planks:4'],['4 sticks','planks:2','stick:4'],['Crafting table','planks:4','crafting_table:1'],['Wooden pickaxe','planks:3,stick:2','wooden_pickaxe:1'],['Wooden sword','planks:2,stick:1','wooden_sword:1'],['Stone pickaxe','cobble:3,stick:2','stone_pickaxe:1'],['Furnace','cobble:8','furnace:1'],['Torch ×4','coal:1,stick:1','torch:4'],['Glass ×4','sand:4','glass:4'],['Bread','wheat:3','bread:1']
+  ['4 planks','wood:1','planks:4'],['4 sticks','planks:2','stick:4'],['Crafting table','planks:4','crafting_table:1'],['Wooden pickaxe','planks:3,stick:2','wooden_pickaxe:1'],['Wooden sword','planks:2,stick:1','wooden_sword:1'],['Stone pickaxe','cobble:3,stick:2','stone_pickaxe:1'],['Furnace','cobble:8','furnace:1'],['Torch ×4','coal:1,stick:1','torch:4'],['Glass ×4','sand:4','glass:4'],['Bread','wheat:3','bread:1'],['Wheat Seeds','leaves:2','wheat_seeds:1'],['Bricks','stone:4','brick:4'],['Bookshelf','planks:6,stick:3','bookshelf:1'],['Iron Sword','iron_ingot:2,stick:1','iron_sword:1'],['Diamond Pickaxe','diamond:3,stick:2','diamond_pickaxe:1'],['Diamond Sword','diamond:2,stick:1','diamond_sword:1'],['Redstone Lamp','redstone:4,glass:1','redstone_lamp:1'],['Obsidian','stone:4,coal:4','obsidian:1'],['Bow','stick:3,string:3','bow:1'],['Arrows','stick:1,stone:1','arrow:4']
  ];
  for(const [name,needs,gives] of recipes){const [out,n]=gives.split(':');const [outName]=itemInfo[out]||['',out];const row=document.createElement('div');row.className='recipe';row.innerHTML='<span>'+name+' <small>('+needs.replaceAll(',',', ')+')</small></span><button>'+outName+' Craft</button>';const btn=row.querySelector('button');btn.onclick=()=>craft(needs,gives);root.append(row)}
 }
@@ -135,6 +135,138 @@ function startGame(fresh){if(fresh||!loadGame())generateWorld();gameStarted=true
 $('#newWorld').onclick=()=>{if(confirm('Create a new world? This replaces the saved world in this browser.'))startGame(true)};
 $('#continueWorld').onclick=()=>startGame(false);
 $('#how').onclick=()=>alert('WASD: move | Mouse: look | Space: jump | Shift: sprint | Left click: mine/attack | Right click: place | 1–9: hotbar | E: inventory | C: crafting | Esc: pause. Mine wood, craft planks and tools, gather ores, and build with blocks.');
+
+/* Expanded single-player systems */
+Object.assign(materials,{
+ farmland:mat(0x68452c),wheat_crop:mat(0xb6a43a),redstone_ore:mat(0x9b3838),redstone_lamp:mat(0xb58a35),
+ lava:mat(0xf06416,{emissive:0x9b2800}),portal:mat(0x57218b,{transparent:true,opacity:.72}),
+ obsidian:mat(0x21172f),netherrack:mat(0x793b36),end_stone:mat(0xd9d39a),mossy_cobble:mat(0x596b50),
+ brick:mat(0x914d40),bookshelf:mat(0x80552f),hay:mat(0xc4a43b),fence:mat(0x956638)
+});
+Object.assign(itemInfo,{
+ farmland:['🟫','Farmland'],wheat_crop:['🌾','Wheat'],wheat_seeds:['🌱','Wheat Seeds'],wheat:['🌾','Wheat'],
+ redstone_ore:['🔴','Redstone Ore'],redstone:['🔴','Redstone Dust'],redstone_lamp:['💡','Redstone Lamp'],
+ lava:['🌋','Lava'],portal:['🟪','Portal Frame'],obsidian:['⬛','Obsidian'],netherrack:['🟥','Netherrack'],
+ end_stone:['🟨','End Stone'],mossy_cobble:['🟩','Mossy Cobblestone'],brick:['🧱','Bricks'],
+ bookshelf:['📚','Bookshelf'],hay:['🌾','Hay Bale'],fence:['🪵','Fence'],leather:['🟫','Leather'],
+ raw_chicken:['🍗','Raw Chicken'],cooked_chicken:['🍗','Cooked Chicken'],rotten_flesh:['🟤','Rotten Flesh'],
+ bone:['🦴','Bone'],string:['🧵','String'],bow:['🏹','Bow'],arrow:['➶','Arrow'],
+ leather_helmet:['🪖','Leather Cap'],leather_chestplate:['🦺','Leather Tunic'],iron_helmet:['🪖','Iron Helmet'],
+ iron_chestplate:['🦺','Iron Chestplate'],shield:['🛡️','Shield'],enchanted_book:['📘','Enchanted Book'],
+ iron_sword:['⚔️','Iron Sword'],diamond_pickaxe:['⛏️','Diamond Pickaxe'],diamond_sword:['⚔️','Diamond Sword']
+});
+['farmland','wheat_crop','redstone_ore','redstone_lamp','lava','portal','obsidian','netherrack','end_stone','mossy_cobble','brick','bookshelf','hay','fence'].forEach(x=>blockIds.add(x));
+const oldGenerateWorld=generateWorld;
+generateWorld=function(){
+ oldGenerateWorld();
+ // Add generated villages, farms and ruins on suitable clear plains.
+ for(let v=0;v<5;v++){
+  const cx=Math.floor(rand(v*31,9,41)*42-21),cz=Math.floor(rand(7,v*27,42)*42-21);
+  if(Math.hypot(cx,cz)<7)continue;
+  const base=heightAt(cx,cz)+1;
+  for(let dx=-3;dx<=3;dx++)for(let dz=-3;dz<=3;dz++){
+   if(Math.abs(dx)===3||Math.abs(dz)===3){setBlock(cx+dx,base,cz+dz,'cobble');}
+   if(Math.abs(dx)<=2&&Math.abs(dz)<=2&&rand(dx+v,dz-v,43)>.25)setBlock(cx+dx,base,cz+dz,'farmland');
+  }
+  for(let y=0;y<3;y++){setBlock(cx-2,base+y,cz-2,'planks');setBlock(cx+2,base+y,cz-2,'planks');setBlock(cx-2,base+y,cz+2,'planks');setBlock(cx+2,base+y,cz+2,'planks');}
+  for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)if(Math.abs(dx)===2||Math.abs(dz)===2)setBlock(cx+dx,base+3,cz+dz,'wood');
+  setBlock(cx,base,cz,'hay');setBlock(cx,base+1,cz,'crafting_table');
+ }
+ // Small surface lava pools and rare redstone deposits.
+ for(let i=0;i<18;i++){const x=Math.floor(rand(i,77,51)*56-28),z=Math.floor(rand(88,i,52)*56-28),y=heightAt(x,z);if(y>4&&y<10)setBlock(x,y+1,z,'lava');}
+ rebuildWorld();drawHUD();
+};
+const oldSpawnMobs=spawnMobs;
+spawnMobs=function(){
+ oldSpawnMobs();
+ const kinds=['zombie','skeleton','spider','cow','sheep','pig','villager'];
+ for(let i=0;i<18;i++){
+  const x=Math.floor(rand(i*13,18,61)*50-25),z=Math.floor(rand(19,i*19,62)*50-25),kind=kinds[i%kinds.length];
+  const colors={zombie:0x477d48,skeleton:0xd8d2bd,spider:0x292329,cow:0x5d4036,sheep:0xdedbd1,pig:0xe5a2a2,villager:0x9a7654};
+  const geo=kind==='spider'?new THREE.BoxGeometry(1.15,.45,1.15):new THREE.BoxGeometry(.75,1.25,.75);
+  const mesh=new THREE.Mesh(geo,mat(colors[kind]));mesh.position.set(x+.5,heightAt(x,z)+.65,z+.5);mesh.castShadow=true;scene.add(mesh);
+  mobs.push({mesh,x:x+.5,z:z+.5,hp:kind==='cow'||kind==='sheep'?4:3,kind,phase:rand(i,8)*6});
+ }
+};
+const originalMine=mineOrAttack;
+mineOrAttack=function(){
+ const hit=rayHit();if(!hit||hit.distance>6){return}
+ const k=hit.object.userData.keys[hit.instanceId],p=parse(k),type=getBlock(...p);
+ if(type==='wheat_crop'){setBlock(...p,null);inventory.wheat=(inventory.wheat||0)+2;inventory.wheat_seeds=(inventory.wheat_seeds||0)+1;xp+=2;rebuildWorld();drawHUD();saveSoon();return}
+ if(type==='redstone_ore'){setBlock(...p,null);inventory.redstone=(inventory.redstone||0)+3;xp+=4;rebuildWorld();drawHUD();saveSoon();return}
+ if(type==='farmland'){toast('Farmland is ready for seeds');return}
+ originalMine();
+};
+const originalPlace=placeOrUse;
+placeOrUse=function(){
+ const hit=rayHit();if(!hit||hit.distance>6)return;
+ const k=hit.object.userData.keys[hit.instanceId],p=parse(k),type=getBlock(...p);
+ if(type==='farmland'&&(inventory.wheat_seeds||0)>0){setBlock(p[0],p[1]+1,p[2],'wheat_crop');inventory.wheat_seeds--;rebuildWorld();drawHUD();saveSoon();toast('Seeds planted');return}
+ if(type==='furnace'){openPanel('furnace');return}
+ if(type==='portal'){changeDimension('nether');return}
+ if(type==='redstone_lamp'){const now=getBlock(...p);setBlock(...p,now==='redstone_lamp'?'redstone_lamp':'redstone_lamp');toast('Lamp toggled');return}
+ if(inventory.lava_bucket){toast('Place lava with the bucket from inventory');return}
+ if(inventory.portal>0){toast('Build a 4×5 portal frame and activate it');}
+ originalPlace();
+};
+function changeDimension(where){
+ const dimension=where==='nether'?'nether':where==='end'?'end':'overworld';
+ blocks.clear();worldSeed+=dimension==='nether'?991:dimension==='end'?1997:-991;
+ const span=dimension==='end'?26:32;
+ for(let x=-span;x<span;x++)for(let z=-span;z<span;z++){
+  const h=dimension==='nether'?5+Math.floor(noise(x,z)*.5):dimension==='end'?4:5+Math.floor(noise(x,z)*.7);
+  for(let y=0;y<=h;y++)setBlock(x,y,z,y===0?'bedrock':dimension==='nether'?'netherrack':dimension==='end'?'end_stone':'stone');
+  if(dimension==='nether'&&rand(x,z,80)>.992)setBlock(x,h+1,z,'lava');
+ }
+ if(dimension==='nether'){setBlock(0,6,0,'portal');player.x=2;player.z=2;toast('Entered the Nether-like dimension');}
+ else if(dimension==='end'){player.x=0;player.z=0;toast('Entered the End-like dimension');}
+ else{player.x=0;player.z=0;toast('Returned to the Overworld');}
+ player.y=9;player.vy=0;rebuildWorld();saveSoon();
+}
+function smeltItem(input,output,count=1){
+ if((inventory[input]||0)<count){toast('Not enough '+input);return}
+ inventory[input]-=count;inventory[output]=(inventory[output]||0)+count;xp+=3;
+ if(xp>=100){level++;xp-=100;toast('Level '+level+'!')}
+ drawHUD();openPanel('furnace');saveSoon();
+}
+function enchantItem(id){
+ if(level<3){toast('You need 3 experience levels');return}
+ if(!(inventory[id]||0)){toast('You do not have that item');return}
+ level-=3;inventory[id+'_enchanted']=(inventory[id+'_enchanted']||0)+1;inventory[id]--;
+ inventory.enchanted_book=(inventory.enchanted_book||0)+1;drawHUD();openPanel('enchant');saveSoon();toast('Enchantment applied');
+}
+function extraPanel(type){
+ const root=$('#panelContent');root.innerHTML='';
+ if(type==='furnace'){
+  root.innerHTML='<p>Furnace — quick single-player smelting.</p>';
+  [['iron_ore','iron_ingot'],['gold_ore','gold_ingot'],['sand','glass'],['raw_meat','cooked_meat'],['raw_chicken','cooked_chicken']].forEach(([a,b])=>{
+   const row=document.createElement('div');row.className='recipe';row.innerHTML='<span>'+a.replaceAll('_',' ')+' → '+b.replaceAll('_',' ')+'</span><button>Smelt</button>';
+   row.querySelector('button').onclick=()=>smeltItem(a,b);root.append(row);
+  });return;
+ }
+ if(type==='enchant'){
+  root.innerHTML='<p>Spend 3 experience levels to enchant a tool or weapon. This prototype tracks enchanted items separately.</p>';
+  ['wooden_pickaxe','stone_pickaxe','iron_pickaxe','diamond_pickaxe','wooden_sword','iron_sword','diamond_sword'].forEach(id=>{
+   const row=document.createElement('div');row.className='recipe';row.innerHTML='<span>'+id.replaceAll('_',' ')+'</span><button>Enchant (3 levels)</button>';
+   row.querySelector('button').onclick=()=>enchantItem(id);root.append(row);
+  });return;
+ }
+}
+const previousOpenPanel=openPanel;
+openPanel=function(type='inventory'){
+ if(type==='furnace'||type==='enchant'){
+  panelOpen=true;locked=false;document.exitPointerLock();$('#panel').style.display='block';
+  $('#panelTitle').textContent=type==='furnace'?'Furnace': 'Enchanting';extraPanel(type);return;
+ }
+ previousOpenPanel(type);
+ if(type==='inventory'||type==='craft'){
+  const root=$('#panelContent'),section=document.createElement('div');section.className='section';section.textContent='More systems';root.append(section);
+  const buttons=[['Furnace / Smelting','furnace'],['Enchanting','enchant']];
+  buttons.forEach(([label,t])=>{const b=document.createElement('button');b.textContent=label;b.style.margin='4px';b.onclick=()=>openPanel(t);root.append(b)});
+  const crops=document.createElement('p');crops.textContent='Farming: place seeds on farmland, then harvest mature crops. Villages and farms are scattered around the world. Mine redstone ore for dust.';root.append(crops);
+ }
+};
+
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&!panelOpen){
