@@ -30,80 +30,43 @@ const sun=new THREE.DirectionalLight(0xfff1d6,2.4);sun.position.set(-35,65,25);s
 const textureCache=new Map();
 function blockTexture(hex,kind='stone'){
  const cacheKey=kind+':'+hex;if(textureCache.has(cacheKey))return textureCache.get(cacheKey);
- const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ // Minecraft-like low-resolution pixel textures: 16x16 pixels, simple palettes, no fine noise.
+ const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
  const n=parseInt(hex.toString(16).padStart(6,'0'),16),base=[(n>>16)&255,(n>>8)&255,n&255];
  let seed=(n^kind.split('').reduce((a,ch)=>Math.imul(a^ch.charCodeAt(0),16777619)>>>0,2166136261))>>>0;
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- const rgb=(arr)=>'rgb('+arr.map(v=>clamp(Math.round(v),0,255)).join(',')+')';
- const shift=(d)=>rgb(base.map(v=>v+d));
- const speck=(count,colors,min=2,max=5)=>{for(let i=0;i<count;i++){g.fillStyle=colors[Math.floor(rnd()*colors.length)];const z=min+Math.floor(rnd()*(max-min+1));g.fillRect(Math.floor(rnd()*64/z)*z,Math.floor(rnd()*64/z)*z,z,z)}};
- g.fillStyle=shift(0);g.fillRect(0,0,64,64);
- // Each block family has its own recognizable pixel-art structure, not a shared noise overlay.
- if(kind==='grass'){
-  speck(125,['#397d2c','#4f9633','#79b84a','#8bc75a','#356d29'],3,5);
-  for(let i=0;i<18;i++){const x=Math.floor(rnd()*64);g.fillStyle='#a2d56b';g.fillRect(x,Math.floor(rnd()*18),2,3)}
- }else if(kind==='dirt'||kind==='mud'){
-  speck(155,kind==='mud'?['#382d24','#51402f','#796047','#897052']:['#56351f','#704326','#a16a3c','#bd8750'],2,5);
-  for(let i=0;i<12;i++){g.fillStyle=kind==='mud'?'#3d4937':'#4a2e1d';g.fillRect(Math.floor(rnd()*60),Math.floor(rnd()*60),4,2)}
- }else if(kind==='stone'){
-  speck(90,['#626262','#777777','#999999','#555555','#858585'],3,7);
-  g.strokeStyle='#555';g.lineWidth=2;for(let i=0;i<5;i++){let x=Math.floor(rnd()*52),y=Math.floor(rnd()*52);g.beginPath();g.moveTo(x,y);g.lineTo(x+5,y+5);g.lineTo(x+2,y+10);g.stroke()}
- }else if(kind==='cobble'||kind==='gravel'){
-  if(kind==='cobble'){
-   for(let y=-4;y<72;y+=17){let offset=(Math.floor(y/17)%2)*9;for(let x=-9+offset;x<72;x+=19){g.fillStyle=['#555','#686868','#777','#858585'][Math.floor(rnd()*4)];g.fillRect(x+1,y+1,16,13);g.fillStyle='#999';g.fillRect(x+3,y+2,8,2);g.fillStyle='#393939';g.fillRect(x,y+14,18,2)}}
-  }else{speck(210,['#b0a99c','#77736b','#d0c9bb','#8b857a','#615d57'],2,4)}
- }else if(kind==='sand'){
-  speck(135,['#e9d58e','#c4ad69','#f0dfaa','#b89e5d'],2,3);
-  for(let y=7;y<64;y+=13){g.strokeStyle='rgba(142,116,59,.42)';g.beginPath();g.moveTo(0,y+Math.sin(y)*2);g.lineTo(64,y+Math.sin(y)*2);g.stroke()}
- }else if(kind==='snow'){
-  speck(100,['#ffffff','#d9e8ee','#c2d5df','#effaff'],2,3);
-  for(let i=0;i<12;i++){let x=Math.floor(rnd()*64),y=Math.floor(rnd()*64);g.fillStyle='#fff';g.fillRect(x,y,3,3)}
- }else if(kind.includes('wood')){
-  const birch=kind==='birch_wood',spruce=kind==='spruce_wood',jungle=kind==='jungle_wood';
-  if(birch){for(let i=0;i<13;i++){let x=Math.floor(rnd()*15)*4;g.fillStyle=i%2?'#4b3925':'#f0e5c4';g.fillRect(x,0,2+Math.floor(rnd()*3),64)}speck(12,['#46321e','#60472d'],2,4)}
-  else{for(let x=2;x<64;x+=9){g.fillStyle=spruce?'#4b301c':jungle?'#70452b':'#55351e';g.fillRect(x,0,2,64);g.fillStyle=spruce?'#a47a4b':jungle?'#c48a50':'#b17a43';g.fillRect(x+2,0,2,64)}for(let i=0;i<9;i++){let y=Math.floor(rnd()*64),x=Math.floor(rnd()*64);g.fillStyle='rgba(40,22,12,.55)';g.fillRect(x,y,8,2)}}
- }else if(kind==='planks'){
-  for(let y=0;y<64;y+=16){g.fillStyle='#5e3b22';g.fillRect(0,y,64,2);g.fillStyle='#d3a66a';g.fillRect(2,y+3,60,1);for(let x=(y%32===0?12:42);x<64;x+=48){g.fillStyle='#684426';g.fillRect(x,y+5,2,8)}speck(12,['#956638','#d1a06a','#81532f'],2,3)}
- }else if(kind.includes('leaves')){
-  const leafColors={
-   leaves:['#246b2b','#398c32','#5aa83c','#1b5725'],oak_leaves:['#1d6428','#328632','#5ca53b','#79b64b'],
-   birch_leaves:['#6c9b37','#9ebf49','#c6d66a','#47752d'],spruce_leaves:['#124b37','#1b6545','#2d8054','#0b3a2b'],
-   jungle_leaves:['#087448','#11965b','#39b875','#075b3a'],acacia_leaves:['#647d2d','#8eaa3c','#b2bd4c','#435c25'],
-   dark_oak_leaves:['#174b25','#246532','#3e8239','#0e381c'],mangrove_leaves:['#146653','#238c70','#48a889','#0d4d42']};
-  speck(245,leafColors[kind]||leafColors.leaves,3,5);
- }else if(kind.endsWith('_ore')){
-  speck(95,['#686868','#777','#999','#555'],3,6);
-  const ore=kind==='coal_ore'?'#252525':kind==='iron_ore'?'#d2a47d':kind==='gold_ore'?'#ffd32a':'#55f4e6';
-  for(let i=0;i<18;i++){let x=Math.floor(rnd()*15)*4,y=Math.floor(rnd()*15)*4;g.fillStyle=ore;g.fillRect(x,y,4+Math.floor(rnd()*2)*4,4+Math.floor(rnd()*2)*4);g.fillStyle='rgba(255,255,255,.45)';g.fillRect(x,y,3,2)}
- }else if(kind==='wool'){
-  speck(220,['#ffffff','#e9e9e9','#cfcfcf','#f7f7f7'],2,3);
-  for(let y=3;y<64;y+=7){g.fillStyle='rgba(90,90,90,.12)';g.fillRect(0,y,64,1)}
- }else if(kind==='glass'||kind==='ice'){
-  g.fillStyle='rgba(255,255,255,.55)';g.fillRect(7,7,5,48);g.fillRect(7,7,48,4);g.fillRect(20,22,2,24);g.fillStyle='rgba(70,160,190,.3)';g.fillRect(48,0,3,64);
- }else if(kind==='lava'){
-  speck(130,['#ffdc25','#ff8b12','#f34b08','#b92708'],3,6);g.fillStyle='#fff06a';g.fillRect(13,8,7,3);g.fillRect(42,39,8,3);
- }else if(kind==='netherrack'){
-  speck(175,['#702d32','#b34d46','#d36a52','#57252d','#8e3939'],2,5);
-  for(let i=0;i<9;i++){g.strokeStyle='#55252b';g.beginPath();let x=rnd()*64,y=rnd()*64;g.moveTo(x,y);g.lineTo(x+5,y+4);g.lineTo(x+9,y+1);g.stroke()}
- }else if(kind==='end_stone'){
-  speck(140,['#eee5ad','#d3ca8c','#bdb77c','#faf0c0'],2,5);
-  for(let i=0;i<18;i++){g.fillStyle='#a9a16c';g.fillRect(Math.floor(rnd()*64),Math.floor(rnd()*64),3,2)}
- }else if(kind==='farmland'){
-  speck(110,['#53351f','#75502f','#9a7044'],3,5);for(let y=7;y<64;y+=14){g.fillStyle='#3b281a';g.fillRect(0,y,64,4);g.fillStyle='#b18a56';g.fillRect(0,y+4,64,2)}
- }else if(kind==='hay'){
-  for(let y=0;y<64;y+=8){g.fillStyle='#8c6a22';g.fillRect(0,y,64,2);for(let i=0;i<14;i++){g.fillStyle=i%2?'#f0d05b':'#c49a2d';let x=Math.floor(rnd()*64);g.fillRect(x,y+2,2,5)}}
- }else if(kind==='wheat_crop'){
-  for(let x=7;x<64;x+=12){g.fillStyle='#5d8a2b';g.fillRect(x,8,2,56);g.fillStyle='#d6b34b';g.fillRect(x-3,9,8,5);g.fillRect(x+1,15,6,4)}
- }else if(kind==='torch'){
-  g.fillStyle='#7b4b26';g.fillRect(29,18,7,46);g.fillStyle='#ffcf48';g.fillRect(26,5,13,17);g.fillStyle='#fff2a0';g.fillRect(29,3,7,8);
- }else if(kind==='portal'){
-  speck(120,['#30105d','#6b31a8','#a35be0','#472080'],3,6);
- }else if(kind==='glass'){
-  g.fillStyle='rgba(255,255,255,.55)';g.fillRect(8,8,5,48);g.fillRect(8,8,48,4);
+ const rgb=a=>'rgb('+a.map(v=>clamp(Math.round(v),0,255)).join(',')+')';
+ const fill=(color,x,y,w=1,h=1)=>{g.fillStyle=color;g.fillRect(x,y,w,h)};
+ const palettes={
+  grass:['#397d2c','#4f9633','#79b84a','#356d29'],dirt:['#56351f','#704326','#a16a3c','#805332'],
+  mud:['#382d24','#51402f','#796047','#66513d'],stone:['#626262','#777777','#999999','#555555'],
+  cobble:['#555555','#686868','#777777','#858585'],gravel:['#b0a99c','#77736b','#d0c9bb','#8b857a'],
+  sand:['#e9d58e','#c4ad69','#f0dfaa','#b89e5d'],snow:['#ffffff','#d9e8ee','#c2d5df','#effaff'],
+  leaves:['#246b2b','#398c32','#5aa83c','#1b5725'],oak_leaves:['#1d6428','#328632','#5ca53b','#79b64b'],
+  birch_leaves:['#6c9b37','#9ebf49','#c6d66a','#47752d'],spruce_leaves:['#124b37','#1b6545','#2d8054','#0b3a2b'],
+  jungle_leaves:['#087448','#11965b','#39b875','#075b3a'],acacia_leaves:['#647d2d','#8eaa3c','#b2bd4c','#435c25'],
+  dark_oak_leaves:['#174b25','#246532','#3e8239','#0e381c'],mangrove_leaves:['#146653','#238c70','#48a889','#0d4d42'],
+  planks:['#956638','#b88a50','#d1a06a','#81532f'],wood:['#55351e','#80552f','#b17a43','#684426'],
+  birch_wood:['#f0e5c4','#d7c99a','#60472d'],spruce_wood:['#4b301c','#76502e','#a47a4b'],
+  jungle_wood:['#70452b','#9a633b','#c48a50'],wool:['#ffffff','#e9e9e9','#cfcfcf'],
+  netherrack:['#702d32','#b34d46','#d36a52','#57252d'],end_stone:['#eee5ad','#d3ca8c','#bdb77c','#faf0c0']
+ };
+ let p=palettes[kind]||palettes.stone;
+ if(kind.endsWith('_ore'))p=['#626262','#777777','#999999',kind==='coal_ore'?'#252525':kind==='iron_ore'?'#d2a47d':kind==='gold_ore'?'#ffd32a':'#55daca'];
+ if(kind==='grass'){p=['#397d2c','#4f9633','#79b84a','#805332'];}
+ fill(p[0],0,0,16,16);
+ if(kind==='cobble'){
+  for(let y=0;y<16;y+=4)for(let x=(y/4%2)*2;x<16;x+=5){fill(p[1+Math.floor(rnd()*3)],x,y,4,3);fill('#454545',x,y+3,4,1)}
+ }else if(kind==='planks'||kind.includes('wood')){
+  for(let y=0;y<16;y+=4){fill(p[1],0,y,16,1);for(let x=1;x<16;x+=5)fill(p[2]||p[0],x,y+1,1,2)}
+  if(kind==='birch_wood')for(let i=0;i<5;i++)fill('#60472d',Math.floor(rnd()*15),Math.floor(rnd()*16),2,1);
  }else{
-  speck(100,[shift(-22),shift(-8),shift(12),shift(24)],2,5);
+  const count=kind==='stone'||kind==='dirt'||kind==='grass'?18:12;
+  for(let i=0;i<count;i++){const col=p[1+Math.floor(rnd()*(p.length-1))];fill(col,Math.floor(rnd()*16),Math.floor(rnd()*16),1+(rnd()>.75?1:0),1)}
+  if(kind==='grass')for(let i=0;i<5;i++)fill('#a2d56b',Math.floor(rnd()*16),Math.floor(rnd()*5),1,1);
+  if(kind.endsWith('_ore'))for(let i=0;i<7;i++)fill(p[3],Math.floor(rnd()*16),Math.floor(rnd()*16),1,1);
  }
- const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.generateMipmaps=true;textureCache.set(cacheKey,tex);return tex
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;textureCache.set(cacheKey,tex);return tex
 }
 const mat=(c,extra={},kind='stone')=>new THREE.MeshStandardMaterial({map:blockTexture(c,kind),color:0xffffff,roughness:.9,metalness:0,...extra});
 const materials={
@@ -285,7 +248,7 @@ function creaturePart(group,geometry,color,x,y,z,roughness=.9){
 }
 function makeCreature(kind){
  const group=new THREE.Group(),box=(w,h,d,c,x,y,z)=>creaturePart(group,new THREE.BoxGeometry(w,h,d),c,x,y,z),
- sphere=(w,h,d,c,x,y,z)=>creaturePart(group,new THREE.SphereGeometry(1,12,8),c,x,y,z).scale.set(w,h,d),
+ sphere=(w,h,d,c,x,y,z)=>creaturePart(group,new THREE.BoxGeometry(w*2,h*2,d*2),c,x,y,z),
  cone=(r,h,c,x,y,z)=>creaturePart(group,new THREE.ConeGeometry(r,h,8),c,x,y,z);
  if(kind==='spider'){
   box(.95,.48,1.15,0x292329,0,.48,0);box(.62,.4,.58,0x17151a,0,.55,-.62);
@@ -305,7 +268,7 @@ function makeCreature(kind){
    box(.09,.11,.05,0x171717,-.18,1.5,-1.08);box(.09,.11,.05,0x171717,.18,1.5,-1.08);
   }
   if(kind==='sheep'){
-   // Separate rounded wool clumps make the fleece read as fluffy rather than a cube.
+   // Square wool tufts keep the sheep in the classic blocky voxel style.
    for(let ix=-1;ix<=1;ix++)for(let iz=-1;iz<=1;iz++)for(let iy=0;iy<2;iy++)sphere(.38,.38,.38,0xf5f1e8,ix*.42,1.42+iy*.25,iz*.3);
    box(.48,.48,.48,0x38302b,0,1.35,-.86);
    sphere(.09,.09,.06,0x111111,-.14,1.47,-1.1);sphere(.09,.09,.06,0x111111,.14,1.47,-1.1);
