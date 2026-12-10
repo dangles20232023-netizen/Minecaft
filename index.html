@@ -80,7 +80,7 @@ function rebuildWorld(){
  const groups={}; // render blocks in 16x16 terrain chunks
  for(const [k,t] of blocks){const [x,y,z]=parse(k);let visible=false;
   for(const [dx,dy,dz] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])if(!getBlock(x+dx,y+dy,z+dz)){visible=true;break}
-  if(visible)const cx=Math.floor(x/16),cz=Math.floor(z/16);(groups[t+'|'+cx+'|'+cz]??=[]).push(k);
+  if(visible){const cx=Math.floor(x/16),cz=Math.floor(z/16);(groups[t+'|'+cx+'|'+cz]??=[]).push(k);}
  }
  const dummy=new THREE.Object3D();
  for(const [t,ks] of Object.entries(groups)){const material=materials[t]||materials.stone,mesh=new THREE.InstancedMesh(cube,material,ks.length);mesh.castShadow=t!=='water';mesh.receiveShadow=true;ks.forEach((k,i)=>{const [x,y,z]=parse(k);dummy.position.set(x+.5,y+.5,z+.5);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.userData.keys=ks;scene.add(mesh);meshes.push(mesh)}
@@ -106,7 +106,7 @@ function openPanel(type='inventory'){
  ];
  for(const [name,needs,gives] of recipes){const [out,n]=gives.split(':');const [outName]=itemInfo[out]||['',out];const row=document.createElement('div');row.className='recipe';row.innerHTML='<span>'+name+' <small>('+needs.replaceAll(',',', ')+')</small></span><button>'+outName+' Craft</button>';const btn=row.querySelector('button');btn.onclick=()=>craft(needs,gives);root.append(row)}
 }
-function closePanel(){panelOpen=false;$('#panel').style.display='none';if(gameStarted)renderer.domElement.requestPointerLock()}
+function closePanel(){panelOpen=false;$('#panel').style.display='none';if(gameStarted){try{const lock=renderer.domElement.requestPointerLock();if(lock&&typeof lock.catch==='function')lock.catch(()=>toast('Click the game view to enable mouse controls'))}catch(e){toast('Click the game view to enable mouse controls')}}}
 $('#closePanel').onclick=closePanel;
 function craft(needs,gives){const req=needs.split(',').map(s=>s.split(':'));if(req.some(([id,n])=>(inventory[id]||0)<Number(n))){toast('Not enough materials');return}req.forEach(([id,n])=>inventory[id]-=Number(n));const [id,n]=gives.split(':');inventory[id]=(inventory[id]||0)+Number(n);drawHUD();openPanel('craft');toast('Crafted '+(itemInfo[id]?.[1]||id))}
 function saveGame(){try{const data={worldSeed,worldTime,blocks:[...blocks],player:{x:player.x,y:player.y,z:player.z},inventory,health,hunger,xp,level};localStorage.setItem('minecaft-world-v2',JSON.stringify(data))}catch(e){toast('Could not save world storage')}}
@@ -134,8 +134,8 @@ addEventListener('wheel',e=>{selected=(selected+(e.deltaY>0?1:8))%9;drawHUD()},{
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(gameStarted&&!locked&&!panelOpen&&$('#overlay').style.display==='none')openPanel('pause')});
 document.addEventListener('mousemove',e=>{if(locked){camera.rotation.y-=e.movementX*.0022;camera.rotation.x=clamp(camera.rotation.x-e.movementY*.0022,-1.52,1.52)}});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());renderer.domElement.addEventListener('mousedown',e=>{if(!locked)return;if(e.button===0)attackMob();if(e.button===2)placeOrUse()});
-function startGame(fresh){if(fresh||!loadGame())generateWorld();gameStarted=true;$('#overlay').style.display='none';closePanel();renderer.domElement.requestPointerLock();drawHUD()}
-$('#newWorld').onclick=()=>{if(confirm('Create a new world? This replaces the saved world in this browser.'))startGame(true)};
+function startGame(fresh){try{if(fresh){generateWorld()}else if(!loadGame()){generateWorld();toast('No saved world found — created a new world')}gameStarted=true;$('#overlay').style.display='none';closePanel();drawHUD();try{const lock=renderer.domElement.requestPointerLock();if(lock&&typeof lock.catch==='function')lock.catch(()=>toast('World ready. Click the game view to enable mouse controls'))}catch(e){toast('World ready. Click the game view to enable mouse controls')}}catch(err){console.error('Minecaft start error:',err);gameStarted=false;$('#overlay').style.display='flex';toast('Could not start world: '+(err&&err.message?err.message:String(err)))}}
+$('#newWorld').onclick=()=>startGame(true);
 $('#continueWorld').onclick=()=>startGame(false);
 $('#how').onclick=()=>alert('WASD: move | Mouse: look | Space: jump | Shift: sprint | Left click: mine/attack | Right click: place | 1–9: hotbar | E: inventory | C: crafting | Esc: pause. Mine wood, craft planks and tools, gather ores, and build with blocks.');
 
