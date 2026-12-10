@@ -11,23 +11,24 @@ Enable GitHub Pages for the `main` branch and `/ (root)` in repository Settings 
 - **WASD** move; **mouse** look
 - **Space** jump; **Shift** sprint
 - **Left click** mine blocks / attack nearby creatures
-- **Right click** place blocks / use some stations
+- **Right click** place blocks / use stations / toggle lamps
 - **1–9** or mouse wheel selects a hotbar slot
 - **E** inventory; **C** crafting; **F** eat food; **N** cycle dimensions; **Esc** pause
 
 ## Current systems
 
-- Procedurally generated finite terrain with biome-like regions, trees, ore pockets, cave-like gaps, scattered village-style buildings and farm plots
-- First-person movement, mining, block placement, hotbar, inventory, and browser-local save/load
-- Chunk-organized terrain rendering (16×16 render groups; the world itself is still finite rather than infinite)
-- Crafting recipes for basic building blocks, tools, weapons, utility blocks, and materials
-- Furnace-style quick smelting for ores, sand, and food
-- Basic farming loop with seeds, farmland, crop growth, and harvesting
-- Water and lava blocks with simple prototype spreading/falling behavior
-- Redstone dust and lamp items, plus basic mob drops and experience/level tracking
-- Overworld, Nether-like, and End-like experimental dimensions (press **N** to cycle)
-- Several creature types, day/night behavior, health, hunger, food, and respawning
+- Procedurally generated finite terrain with biome-like regions, trees, ore pockets, cave-like gaps, village-style buildings and farm plots
+- First-person movement with basic collision checks, mining, block placement, hotbar, inventory, and browser-local saves
+- 16×16 chunk-organized render groups (the world is still finite, not infinite streamed terrain)
+- Crafting for building blocks, tools, weapons, armor, utility blocks, and materials
+- Furnace-style smelting that consumes coal as fuel
+- Farming with planted seeds, multiple crop growth stages, and harvesting
+- Basic falling/spreading water and lava
+- Redstone ore/dust and manually toggleable lamps
+- Overworld, Nether-like, and End-like experimental dimensions, with the active dimension saved
+- Several creature types, simple day/night behavior, drops, health, hunger, food, experience, levels, and respawning
+- Basic tool durability and armor-based damage reduction
 
 ## Prototype limitations
 
-This is an expanding original voxel-game prototype, not a complete one-to-one Minecraft recreation. Terrain is finite; chunk groups are for rendering organization, not infinite world streaming. Fluid behavior, farming, villages, crafting, smelting, creature AI, dimensions, redstone, armor, and enchanting are simplified foundations and do not yet reproduce the depth or behavior of the full Minecraft systems. There is no multiplayer yet.
+This remains an expanding original voxel-game prototype, not a complete one-to-one Minecraft recreation. Terrain is finite; chunk groups are for rendering organization, not infinite world streaming. Fluids, villages, creature AI, dimensions, redstone, equipment, and enchanting are simplified foundations. Enchanting currently improves tracked durability rather than providing a full enchantment system. There is no multiplayer yet.
