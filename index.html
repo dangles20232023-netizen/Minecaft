@@ -102,7 +102,7 @@ function openPanel(type='inventory'){
  for(const [id,count] of Object.entries(inventory)){if(count<=0)continue;const info=itemInfo[id]||['?',id],cell=document.createElement('div');cell.className='cell';cell.innerHTML='<div class="ico">'+info[0]+'</div><small>'+info[1]+' ×'+count+'</small>';cell.onclick=()=>{if(blockIds.has(id)){const slot=hotbarIds.indexOf(id);if(slot>=0)selected=slot;else{hotbarIds[selected]=id}}drawHUD();closePanel()};grid.append(cell)}
  const heading=document.createElement('div');heading.className='section';heading.textContent='Crafting recipes';root.append(heading);
  const recipes=[
-  ['4 planks','wood:1','planks:4'],['4 sticks','planks:2','stick:4'],['Crafting table','planks:4','crafting_table:1'],['Wooden pickaxe','planks:3,stick:2','wooden_pickaxe:1'],['Wooden sword','planks:2,stick:1','wooden_sword:1'],['Stone pickaxe','cobble:3,stick:2','stone_pickaxe:1'],['Furnace','cobble:8','furnace:1'],['Torch ×4','coal:1,stick:1','torch:4'],['Glass ×4','sand:4','glass:4'],['Bread','wheat:3','bread:1'],['Wheat Seeds','leaves:2','wheat_seeds:1'],['Bricks','stone:4','brick:4'],['Bookshelf','planks:6,stick:3','bookshelf:1'],['Iron Sword','iron_ingot:2,stick:1','iron_sword:1'],['Diamond Pickaxe','diamond:3,stick:2','diamond_pickaxe:1'],['Diamond Sword','diamond:2,stick:1','diamond_sword:1'],['Redstone Lamp','redstone:4,glass:1','redstone_lamp:1'],['Obsidian','stone:4,coal:4','obsidian:1'],['Bow','stick:3,string:3','bow:1'],['Arrows','stick:1,stone:1','arrow:4'],['Nether Portal Block','obsidian:4,diamond:1','portal:1'],['End Stone','stone:4,diamond:1','end_stone:4'],['Fence','planks:4,stick:2','fence:3']
+  ['4 planks','wood:1','planks:4'],['4 sticks','planks:2','stick:4'],['Crafting table','planks:4','crafting_table:1'],['Wooden pickaxe','planks:3,stick:2','wooden_pickaxe:1'],['Wooden sword','planks:2,stick:1','wooden_sword:1'],['Stone pickaxe','cobble:3,stick:2','stone_pickaxe:1'],['Iron pickaxe','iron_ingot:3,stick:2','iron_pickaxe:1'],['Furnace','cobble:8','furnace:1'],['Torch ×4','coal:1,stick:1','torch:4'],['Glass ×4','sand:4','glass:4'],['Bread','wheat:3','bread:1'],['Wheat Seeds','leaves:2','wheat_seeds:1'],['Bricks','stone:4','brick:4'],['Bookshelf','planks:6,stick:3','bookshelf:1'],['Iron Sword','iron_ingot:2,stick:1','iron_sword:1'],['Diamond Pickaxe','diamond:3,stick:2','diamond_pickaxe:1'],['Diamond Sword','diamond:2,stick:1','diamond_sword:1'],['Redstone Lamp','redstone:4,glass:1','redstone_lamp:1'],['Obsidian','stone:4,coal:4','obsidian:1'],['Bow','stick:3,string:3','bow:1'],['Arrows','stick:1,stone:1','arrow:4'],['Nether Portal Block','obsidian:4,diamond:1','portal:1'],['End Stone','stone:4,diamond:1','end_stone:4'],['Fence','planks:4,stick:2','fence:3'],['Leather Cap','leather:5','leather_helmet:1'],['Leather Tunic','leather:8','leather_chestplate:1'],['Iron Helmet','iron_ingot:5','iron_helmet:1'],['Iron Chestplate','iron_ingot:8','iron_chestplate:1'],['Shield','planks:6,iron_ingot:1','shield:1']
  ];
  for(const [name,needs,gives] of recipes){const [out,n]=gives.split(':');const [outName]=itemInfo[out]||['',out];const row=document.createElement('div');row.className='recipe';row.innerHTML='<span>'+name+' <small>('+needs.replaceAll(',',', ')+')</small></span><button>'+outName+' Craft</button>';const btn=row.querySelector('button');btn.onclick=()=>craft(needs,gives);root.append(row)}
 }
@@ -302,8 +302,7 @@ updateCrops=function(dt){
  cropClock+=dt;if(cropClock<10)return;cropClock=0;let changed=0;
  for(const [k,t] of [...blocks]){
   const [x,y,z]=parse(k);
-  if(t==='farmland'&&!getBlock(x,y+1,z)&&(inventory.wheat_seeds||0)>0&&Math.random()<.12){setBlock(x,y+1,z,'wheat_stage_0');changed++;}
-  else if(t.startsWith('wheat_stage_')){const stage=Number(t.slice(12));if(stage<6){setBlock(x,y,z,'wheat_stage_'+(stage+1));changed++;}}
+  if(t.startsWith('wheat_stage_')){const stage=Number(t.slice(12));if(stage<6){setBlock(x,y,z,'wheat_stage_'+(stage+1));changed++;}}
  }
  if(changed)rebuildWorld();
 };
@@ -330,7 +329,7 @@ updateMobs=function(dt){
 const oldTickSurvival=updateSurvival;
 updateSurvival=function(dt){oldTickSurvival(dt);};
 function solidAt(x,y,z){const t=getBlock(Math.floor(x),Math.floor(y),Math.floor(z));return !!t&&!['water','lava','leaves','wheat_crop','wheat_stage_0','wheat_stage_1','wheat_stage_2','wheat_stage_3','wheat_stage_4','wheat_stage_5','wheat_stage_6','portal','torch'].includes(t);}
-function collisionFree(x,y,z){return !solidAt(x,y-.85,z)&&!solidAt(x,y-.1,z)&&!solidAt(x,y+.65,z);}
+function collisionFree(x,y,z){return !solidAt(x,y-.5,z)&&!solidAt(x,y+.3,z)&&!solidAt(x,y+1.05,z);}
 
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
@@ -338,8 +337,8 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   const speed=(pressed.ShiftLeft||pressed.ShiftRight)?7.5:4.8,forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y)),right=new THREE.Vector3(Math.cos(camera.rotation.y),0,-Math.sin(camera.rotation.y)),move=new THREE.Vector3();
   if(pressed.KeyW)move.add(forward);if(pressed.KeyS)move.sub(forward);if(pressed.KeyD)move.add(right);if(pressed.KeyA)move.sub(right);if(move.lengthSq())move.normalize().multiplyScalar(speed*dt);
   const nx=player.x+move.x,nz=player.z+move.z,groundY=heightAt(Math.floor(nx),Math.floor(nz))+1.72;
-  if(groundY<player.y+1.15||player.y<groundY+1.35){player.x=nx;player.z=nz}
-  if(pressed.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=19*dt;player.y+=player.vy*dt;
+  if(collisionFree(nx,player.y,nz)&&(groundY<player.y+1.15||player.y<groundY+1.35)){player.x=nx;player.z=nz}
+  if(pressed.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=19*dt;player.y+=player.vy*dt;if(!collisionFree(player.x,player.y,player.z)){player.y-=player.vy*dt;player.vy=0}
   const floor=heightAt(Math.floor(player.x),Math.floor(player.z))+1.72;if(player.y<floor){player.y=floor;player.vy=0;player.ground=true}
   camera.position.set(player.x,player.y,player.z);$('#coords').textContent='X '+Math.floor(player.x)+' · Y '+Math.floor(player.y)+' · Z '+Math.floor(player.z);
   updateMobs(dt);updateSurvival(dt);saveTimer+=dt;if(saveTimer>25){saveGame();saveTimer=0}
