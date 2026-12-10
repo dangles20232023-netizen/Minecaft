@@ -51,7 +51,7 @@ const SIZE=64,HALF=SIZE/2,KEY=(x,y,z)=>x+','+y+','+z,parse=k=>k.split(',').map(N
 const player={x:0,y:8,z:0,vy:0,ground:false,walk:0};
 const rand=(x,z,s=0)=>{let n=Math.sin(x*127.1+z*311.7+(s+worldSeed)*74.7)*43758.5453;return n-Math.floor(n)};
 function noise(x,z){return Math.sin(x*.12+worldSeed)*1.6+Math.cos(z*.14+worldSeed*.4)*1.7+Math.sin((x+z)*.065)*2.4+Math.cos((x-z)*.035)*1.2}
-function heightAt(x,z){return Math.floor(7+noise(x,z)*1.65+Math.sin(x*.19)*1.15+Math.cos(z*.17)*.9+Math.sin((x-z)*.11)*.8)}
+function heightAt(x,z){return clamp(Math.floor(7+noise(x,z)*1.45+Math.sin(x*.19)*1.05+Math.cos(z*.17)*.85+Math.sin((x-z)*.11)*.7),3,16)}
 function biomeAt(x,z){const n=Math.sin(x*.037+worldSeed*.7)+Math.cos(z*.043-worldSeed*.4)+Math.sin((x+z)*.021);if(n>1.55)return 'desert';if(n<-.95)return 'snow';if(Math.sin(x*.09+z*.07+worldSeed)>.68)return 'forest';if(Math.cos(x*.065-z*.08-worldSeed)>.78)return 'swamp';if(Math.sin(x*.025-z*.03)>.72)return 'mountains';return 'plains'}
 function setBlock(x,y,z,t){const k=KEY(x,y,z);if(t)blocks.set(k,t);else blocks.delete(k)}
 function getBlock(x,y,z){return blocks.get(KEY(x,y,z))}
@@ -68,7 +68,7 @@ function generateWorld(){
    if(type)setBlock(x,y,z,type);
   }
   if(h<4){for(let y=h+1;y<=4;y++)setBlock(x,y,z,'water')}
-  const r=rand(x,z,3),treeChance=biome==='plains'?.982:biome==='cold'?.987:.998;
+  const r=rand(x,z,3),treeChance=biome==='forest' ? 0.94 : biome==='swamp' ? 0.982 : biome==='plains' ? 0.982 : biome==='snow' ? 0.991 : biome==='mountains' ? 0.997 : 0.999;
   if(!beach&&r>treeChance&&Math.abs(x)>2&&Math.abs(z)>2){
    for(let y=h+1;y<=h+4;y++)setBlock(x,y,z,'wood');
    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=3;dy<=5;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!getBlock(x+dx,h+dy,z+dz))setBlock(x+dx,h+dy,z+dz,'leaves');
@@ -153,7 +153,7 @@ Object.assign(materials,{
  brick:mat(0x914d40),bookshelf:mat(0x80552f),hay:mat(0xc4a43b),fence:mat(0x956638)
 });
 Object.assign(itemInfo,{
- farmland:['🟫','Farmland'],wheat_crop:['🌾','Wheat'],wheat_seeds:['🌱','Wheat Seeds'],wheat:['🌾','Wheat'],
+ snow:['❄️','Snow Block'],mud:['🟤','Mud'],gravel:['🪨','Gravel'],clay:['🩶','Clay'],ice:['🧊','Ice'],farmland:['🟫','Farmland'],wheat_crop:['🌾','Wheat'],wheat_seeds:['🌱','Wheat Seeds'],wheat:['🌾','Wheat'],
  redstone_ore:['🔴','Redstone Ore'],redstone:['🔴','Redstone Dust'],redstone_lamp:['💡','Redstone Lamp'],
  lava:['🌋','Lava'],portal:['🟪','Portal Frame'],obsidian:['⬛','Obsidian'],netherrack:['🟥','Netherrack'],
  end_stone:['🟨','End Stone'],mossy_cobble:['🟩','Mossy Cobblestone'],brick:['🧱','Bricks'],
