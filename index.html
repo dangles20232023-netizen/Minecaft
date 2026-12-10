@@ -51,8 +51,8 @@ const SIZE=64,HALF=SIZE/2,KEY=(x,y,z)=>x+','+y+','+z,parse=k=>k.split(',').map(N
 const player={x:0,y:8,z:0,vy:0,ground:false,walk:0};
 const rand=(x,z,s=0)=>{let n=Math.sin(x*127.1+z*311.7+(s+worldSeed)*74.7)*43758.5453;return n-Math.floor(n)};
 function noise(x,z){return Math.sin(x*.12+worldSeed)*1.6+Math.cos(z*.14+worldSeed*.4)*1.7+Math.sin((x+z)*.065)*2.4+Math.cos((x-z)*.035)*1.2}
-function heightAt(x,z){return Math.floor(6+noise(x,z))}
-function biomeAt(x,z){const n=Math.sin(x*.035+worldSeed)+Math.cos(z*.04-worldSeed);return n>1.15?'desert':n<-.65?'cold':'plains'}
+function heightAt(x,z){return Math.floor(7+noise(x,z)*1.65+Math.sin(x*.19)*1.15+Math.cos(z*.17)*.9+Math.sin((x-z)*.11)*.8)}
+function biomeAt(x,z){const n=Math.sin(x*.037+worldSeed*.7)+Math.cos(z*.043-worldSeed*.4)+Math.sin((x+z)*.021);if(n>1.55)return 'desert';if(n<-.95)return 'snow';if(Math.sin(x*.09+z*.07+worldSeed)>.68)return 'forest';if(Math.cos(x*.065-z*.08-worldSeed)>.78)return 'swamp';if(Math.sin(x*.025-z*.03)>.72)return 'mountains';return 'plains'}
 function setBlock(x,y,z,t){const k=KEY(x,y,z);if(t)blocks.set(k,t);else blocks.delete(k)}
 function getBlock(x,y,z){return blocks.get(KEY(x,y,z))}
 function generateWorld(){
@@ -60,7 +60,7 @@ function generateWorld(){
  for(let x=-HALF;x<HALF;x++)for(let z=-HALF;z<HALF;z++){
   const h=heightAt(x,z),biome=biomeAt(x,z),beach=biome==='desert'||h<4;
   for(let y=0;y<=h;y++){
-   let type=y===h?(beach?'sand':'grass'):(y>h-3?'dirt':'stone');
+   let type=y===h?(biome==='desert'?'sand':biome==='snow'?'snow':biome==='mountains'?'stone':biome==='swamp'?'mud':'grass'):(y>h-3?(biome==='desert'?'sand':biome==='mountains'?'stone':'dirt'):'stone');
    if(y===0)type='bedrock';
    if(y>1&&y<h-2){const r=rand(x*3+y,z*2-y,7);if(r>.986)type='diamond_ore';else if(r>.975)type='gold_ore';else if(r>.952)type='iron_ore';else if(r>.925)type='coal_ore'}
    // Simple cave pockets in the underground layers.
@@ -146,6 +146,7 @@ $('#how').onclick=()=>alert('WASD: move | Mouse: look | Space: jump | Shift: spr
 
 /* Expanded single-player systems */
 Object.assign(materials,{
+ snow:mat(0xe8f4fa),mud:mat(0x554832),gravel:mat(0x858078),clay:mat(0x9caaa9),ice:mat(0x8bd5ec,{transparent:true,opacity:.78}),
  farmland:mat(0x68452c),wheat_crop:mat(0xb6a43a),redstone_ore:mat(0x9b3838),redstone_lamp:mat(0xb58a35),
  lava:mat(0xf06416,{emissive:0x9b2800}),portal:mat(0x57218b,{transparent:true,opacity:.72}),
  obsidian:mat(0x21172f),netherrack:mat(0x793b36),end_stone:mat(0xd9d39a),mossy_cobble:mat(0x596b50),
@@ -163,7 +164,7 @@ Object.assign(itemInfo,{
  iron_chestplate:['🦺','Iron Chestplate'],shield:['🛡️','Shield'],enchanted_book:['📘','Enchanted Book'],
  iron_sword:['⚔️','Iron Sword'],diamond_pickaxe:['⛏️','Diamond Pickaxe'],diamond_sword:['⚔️','Diamond Sword']
 });
-['farmland','wheat_crop','redstone_ore','redstone_lamp','lava','portal','obsidian','netherrack','end_stone','mossy_cobble','brick','bookshelf','hay','fence'].forEach(x=>blockIds.add(x));
+['farmland','wheat_crop','redstone_ore','redstone_lamp','lava','portal','obsidian','netherrack','end_stone','mossy_cobble','brick','bookshelf','hay','fence','snow','mud','gravel','clay','ice'].forEach(x=>blockIds.add(x));
 const oldGenerateWorld=generateWorld;
 generateWorld=function(){
  oldGenerateWorld();
@@ -186,9 +187,35 @@ generateWorld=function(){
  rebuildWorld();drawHUD();
 };
 const oldSpawnMobs=spawnMobs;
+function creaturePart(group,geometry,color,x,y,z){const mesh=new THREE.Mesh(geometry,mat(color));mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh}
+function makeCreature(kind){
+ const group=new THREE.Group(),box=(w,h,d,c,x,y,z)=>creaturePart(group,new THREE.BoxGeometry(w,h,d),c,x,y,z);
+ if(kind==='spider'){
+  box(.72,.38,.9,0x292329,0,.42,0);box(.48,.3,.48,0x17151a,0,.48,-.48);box(.16,.14,.12,0xff3030,-.13,.56,-.7);box(.16,.14,.12,0xff3030,.13,.56,-.7);
+  for(const side of [-1,1])for(let i=0;i<4;i++){const leg=creaturePart(group,new THREE.BoxGeometry(.12,.12,.85),0x302a32,side*(.35+i*.04),.3,(i-1.5)*.22);leg.rotation.z=side*(i<2?-.55:.55);leg.rotation.y=(i-1.5)*.18}
+ }else if(['cow','sheep','pig'].includes(kind)){
+  const fur=kind==='cow'?0x6b4934:kind==='sheep'?0xe6e1d5:0xe5a2a2;box(.95,.72,.55,fur,0,.72,0);
+  if(kind==='cow'){box(.25,.25,.1,0xf0e8d7,-.25,.83,-.29);box(.2,.2,.1,0x29221f,.25,.58,-.29);box(.12,.23,.14,0xe8dfc9,-.36,1.22,-.16);box(.12,.23,.14,0xe8dfc9,.36,1.22,-.16)}
+  if(kind==='sheep'){box(1.02,.25,.62,0xf4f0e6,0,1.15,0);box(.42,.4,.4,0x38302b,0,.93,-.42)}
+  if(kind==='pig'){box(.45,.4,.42,fur,0,.87,-.43);box(.3,.2,.12,0xd77e83,0,.78,-.65);box(.07,.07,.03,0x542f32,-.09,.78,-.72);box(.07,.07,.03,0x542f32,.09,.78,-.72)}
+  box(.09,.1,.05,0x171717,-.16,1.12,-.39);box(.09,.1,.05,0x171717,.16,1.12,-.39);
+  for(const x of [-.32,.32])for(const z of [-.18,.18])box(.16,.48,.16,0x55443a,x,.25,z);
+ }else{
+  const skin=kind==='zombie'?0x477d48:kind==='skeleton'?0xd8d2bd:0xb98b69,robe=kind==='villager'?0x786047:kind==='skeleton'?0xbab5a8:0x315c91;
+  box(.55,.72,.32,robe,0,.88,0);box(.48,.48,.42,skin,0,1.48,-.01);
+  if(kind==='villager'){box(.52,.13,.5,0x55402e,0,1.77,-.01);box(.25,.16,.18,0x72513d,0,1.4,-.24)}
+  else{box(.09,.09,.04,0x252525,-.13,1.54,-.23);box(.09,.09,.04,0x252525,.13,1.54,-.23)}
+  for(const x of [-.37,.37])box(.18,.7,.2,skin,x,.9,0);
+  for(const x of [-.17,.17])box(.19,.55,.2,0x393b49,x,.27,0);
+ }
+ return group;
+}
 spawnMobs=function(){
- oldSpawnMobs();
+ oldSpawnMobs();for(const m of mobs)scene.remove(m.mesh);mobs=[];
  const kinds=['zombie','skeleton','spider','cow','sheep','pig','villager'];
+ for(let i=0;i<21;i++){const x=Math.floor(rand(i*13,18,61)*50-25),z=Math.floor(rand(19,i*19,62)*50-25),kind=kinds[i%kinds.length],mesh=makeCreature(kind);mesh.position.set(x+.5,heightAt(x,z)+.6,z+.5);scene.add(mesh);mobs.push({mesh,x:x+.5,z:z+.5,hp:kind==='cow'||kind==='sheep'?4:3,kind,phase:rand(i,8)*6})}
+};
+['zombie','skeleton','spider','cow','sheep','pig','villager'];
  for(let i=0;i<18;i++){
   const x=Math.floor(rand(i*13,18,61)*50-25),z=Math.floor(rand(19,i*19,62)*50-25),kind=kinds[i%kinds.length];
   const colors={zombie:0x477d48,skeleton:0xd8d2bd,spider:0x292329,cow:0x5d4036,sheep:0xdedbd1,pig:0xe5a2a2,villager:0x9a7654};
@@ -333,18 +360,23 @@ updateMobs=function(dt){
 };
 const oldTickSurvival=updateSurvival;
 updateSurvival=function(dt){oldTickSurvival(dt);};
-function solidAt(x,y,z){const t=getBlock(Math.floor(x),Math.floor(y),Math.floor(z));return !!t&&!['water','lava','leaves','wheat_crop','wheat_stage_0','wheat_stage_1','wheat_stage_2','wheat_stage_3','wheat_stage_4','wheat_stage_5','wheat_stage_6','portal','torch'].includes(t);}
-function collisionFree(x,y,z){return !solidAt(x,y-.5,z)&&!solidAt(x,y+.3,z)&&!solidAt(x,y+1.05,z);}
+function solidAt(x,y,z){const t=getBlock(Math.floor(x),Math.floor(y),Math.floor(z));return !!t&&!['water','lava','wheat_crop','wheat_stage_0','wheat_stage_1','wheat_stage_2','wheat_stage_3','wheat_stage_4','wheat_stage_5','wheat_stage_6','portal','torch'].includes(t);}
+function collidesAt(x,eyeY,z){const minX=Math.floor(x-.29),maxX=Math.floor(x+.29),minZ=Math.floor(z-.29),maxZ=Math.floor(z+.29),minY=Math.floor(eyeY-1.62),maxY=Math.floor(eyeY+.18);for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=minY;by<=maxY;by++)if(solidAt(bx,by,bz))return true;return false}
+function groundSurface(x,z,feetY){let top=-Infinity;for(let bx=Math.floor(x-.29);bx<=Math.floor(x+.29);bx++)for(let bz=Math.floor(z-.29);bz<=Math.floor(z+.29);bz++)for(let by=Math.floor(feetY)-1;by<=Math.floor(feetY)+1;by++)if(solidAt(bx,by,bz)&&by+1<=feetY+.18&&by+1>top)top=by+1;return top}
 
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
  if(locked&&!panelOpen){
   const speed=(pressed.ShiftLeft||pressed.ShiftRight)?7.5:4.8,forward=new THREE.Vector3(-Math.sin(camera.rotation.y),0,-Math.cos(camera.rotation.y)),right=new THREE.Vector3(Math.cos(camera.rotation.y),0,-Math.sin(camera.rotation.y)),move=new THREE.Vector3();
   if(pressed.KeyW)move.add(forward);if(pressed.KeyS)move.sub(forward);if(pressed.KeyD)move.add(right);if(pressed.KeyA)move.sub(right);if(move.lengthSq())move.normalize().multiplyScalar(speed*dt);
-  const nx=player.x+move.x,nz=player.z+move.z,groundY=heightAt(Math.floor(nx),Math.floor(nz))+1.72;
-  if(collisionFree(nx,player.y,nz)&&(groundY<player.y+1.15||player.y<groundY+1.35)){player.x=nx;player.z=nz}
-  if(pressed.Space&&player.ground){player.vy=7;player.ground=false}player.vy-=19*dt;player.y+=player.vy*dt;if(!collisionFree(player.x,player.y,player.z)){player.y-=player.vy*dt;player.vy=0}
-  const floor=heightAt(Math.floor(player.x),Math.floor(player.z))+1.72;if(player.y<floor){player.y=floor;player.vy=0;player.ground=true}
+  const nx=player.x+move.x,nz=player.z+move.z;
+  if(!collidesAt(nx,player.y,player.z))player.x=nx;if(!collidesAt(player.x,player.y,nz))player.z=nz;
+  if(pressed.Space&&player.ground){player.vy=7;player.ground=false}
+  const oldY=player.y;player.vy-=19*dt;const nextY=player.y+player.vy*dt;
+  if(!collidesAt(player.x,nextY,player.z)){player.y=nextY;player.ground=false}
+  else if(player.vy<0){const surface=groundSurface(player.x,player.z,oldY-1.62);player.y=Number.isFinite(surface)?surface+1.62:oldY;player.vy=0;player.ground=true}else{player.vy=0}
+  const floor=groundSurface(player.x,player.z,player.y-1.62);if(Number.isFinite(floor)&&player.y-1.62<floor){player.y=floor+1.62;player.vy=0;player.ground=true}
+  if(player.y<2){player.y=2;player.vy=0;player.ground=true}
   camera.position.set(player.x,player.y,player.z);$('#coords').textContent='X '+Math.floor(player.x)+' · Y '+Math.floor(player.y)+' · Z '+Math.floor(player.z);
   updateMobs(dt);updateSurvival(dt);saveTimer+=dt;if(saveTimer>25){saveGame();saveTimer=0}
  }
