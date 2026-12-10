@@ -196,7 +196,7 @@ const originalMine=mineOrAttack;
 mineOrAttack=function(){
  const hit=rayHit();if(!hit||hit.distance>6){return}
  const k=hit.object.userData.keys[hit.instanceId],p=parse(k),type=getBlock(...p);
- if(type==='wheat_crop'){setBlock(...p,null);inventory.wheat=(inventory.wheat||0)+2;inventory.wheat_seeds=(inventory.wheat_seeds||0)+1;xp+=2;rebuildWorld();drawHUD();saveSoon();return}
+ if(type==='wheat_crop'||type.startsWith('wheat_stage_')){setBlock(...p,null);inventory.wheat=(inventory.wheat||0)+2;inventory.wheat_seeds=(inventory.wheat_seeds||0)+1;xp+=2;rebuildWorld();drawHUD();saveSoon();return}
  if(type==='redstone_ore'){setBlock(...p,null);inventory.redstone=(inventory.redstone||0)+3;xp+=4;rebuildWorld();drawHUD();saveSoon();return}
  if(type==='farmland'){toast('Farmland is ready for seeds');return}
  originalMine();
@@ -205,7 +205,7 @@ const originalPlace=placeOrUse;
 placeOrUse=function(){
  const hit=rayHit();if(!hit||hit.distance>6)return;
  const k=hit.object.userData.keys[hit.instanceId],p=parse(k),type=getBlock(...p);
- if(type==='farmland'&&(inventory.wheat_seeds||0)>0){setBlock(p[0],p[1]+1,p[2],'wheat_crop');inventory.wheat_seeds--;rebuildWorld();drawHUD();saveSoon();toast('Seeds planted');return}
+ if(type==='farmland'&&(inventory.wheat_seeds||0)>0){setBlock(p[0],p[1]+1,p[2],'wheat_stage_0');inventory.wheat_seeds--;rebuildWorld();drawHUD();saveSoon();toast('Seeds planted');return}
  if(type==='furnace'){openPanel('furnace');return}
  if(type==='portal'){changeDimension('nether');return}
  if(type==='redstone_lamp'){const now=getBlock(...p);setBlock(...p,now==='redstone_lamp'?'redstone_lamp':'redstone_lamp');toast('Lamp toggled');return}
@@ -270,6 +270,67 @@ openPanel=function(type='inventory'){
   const crops=document.createElement('p');crops.textContent='Farming: place seeds on farmland, then harvest mature crops. Villages and farms are scattered around the world. Mine redstone ore for dust.';root.append(crops);
  }
 };
+
+
+/* Reliability and progression pass */
+let currentDimension='overworld';
+const durability={wooden_pickaxe:60,stone_pickaxe:132,iron_pickaxe:251,diamond_pickaxe:1562,wooden_sword:60,iron_sword:251,diamond_sword:1562};
+const originalSaveGame=saveGame;
+saveGame=function(){originalSaveGame();try{const d=JSON.parse(localStorage.getItem('minecaft-world-v2')||'{}');d.currentDimension=currentDimension;d.durability=durability;d.level=level;localStorage.setItem('minecaft-world-v2',JSON.stringify(d));}catch(e){console.warn('Save metadata failed',e)}};
+const originalLoadGame=loadGame;
+loadGame=function(){const ok=originalLoadGame();if(ok){try{const d=JSON.parse(localStorage.getItem('minecaft-world-v2')||'{}');currentDimension=d.currentDimension||'overworld';Object.assign(durability,d.durability||{});level=d.level||0;}catch(e){currentDimension='overworld'}}return ok};
+const oldChangeDimension=changeDimension;
+changeDimension=function(where){currentDimension=where;oldChangeDimension(where);saveGame();};
+const cropMaterials=[0x9a852b,0xb5a13a,0xc5b84b,0xd5c45a,0xe1cf68,0xe8d77a,0xf0df83];
+cropMaterials.forEach((color,i)=>{const id='wheat_stage_'+i;materials[id]=mat(color);blockIds.add(id);itemInfo[id]=['🌱','Growing Wheat'];});
+materials.redstone_lamp_off=mat(0x5d4d34);blockIds.add('redstone_lamp_off');itemInfo.redstone_lamp_off=['💡','Unlit Redstone Lamp'];
+const previousMineForCrops=mineOrAttack;
+mineOrAttack=function(){
+ const h=rayHit();if(h&&h.distance<=6){const k=h.object.userData.keys[h.instanceId],p=parse(k),t=getBlock(...p);
+  if(t&&t.startsWith('wheat_stage_')){setBlock(...p,null);inventory.wheat=(inventory.wheat||0)+2;inventory.wheat_seeds=(inventory.wheat_seeds||0)+1;xp+=3;rebuildWorld();drawHUD();saveSoon();return;}
+ }
+ const tool=miningTool();previousMineForCrops();if(tool&&durability[tool]>0){durability[tool]--;if(durability[tool]===0){inventory[tool]=Math.max(0,(inventory[tool]||0)-1);durability[tool]=tool.startsWith('wooden')?60:tool.startsWith('stone')?132:tool.startsWith('iron')?251:1562;toast('Your '+tool.replaceAll('_',' ')+' broke');}saveSoon();}
+};
+const previousPlaceForLamp=placeOrUse;
+placeOrUse=function(){
+ const h=rayHit();if(h&&h.distance<=6){const k=h.object.userData.keys[h.instanceId],p=parse(k),t=getBlock(...p);
+  if(t==='redstone_lamp'||t==='redstone_lamp_off'){setBlock(...p,t==='redstone_lamp'?'redstone_lamp_off':'redstone_lamp');rebuildWorld();saveSoon();return;}
+ }
+ previousPlaceForLamp();
+};
+updateCrops=function(dt){
+ cropClock+=dt;if(cropClock<10)return;cropClock=0;let changed=0;
+ for(const [k,t] of [...blocks]){
+  const [x,y,z]=parse(k);
+  if(t==='farmland'&&!getBlock(x,y+1,z)&&(inventory.wheat_seeds||0)>0&&Math.random()<.12){setBlock(x,y+1,z,'wheat_stage_0');changed++;}
+  else if(t.startsWith('wheat_stage_')){const stage=Number(t.slice(12));if(stage<6){setBlock(x,y,z,'wheat_stage_'+(stage+1));changed++;}}
+ }
+ if(changed)rebuildWorld();
+};
+smeltItem=function(input,output,count=1){
+ if((inventory[input]||0)<count){toast('Not enough '+input);return}
+ if((inventory.coal||0)<1){toast('Furnace needs 1 coal as fuel');return}
+ inventory.coal--;inventory[input]-=count;inventory[output]=(inventory[output]||0)+count;
+ xp+=3;if(xp>=100){level++;xp-=100;toast('Level '+level+'!')}
+ drawHUD();saveSoon();openPanel('furnace');
+};
+const oldEnchantItem=enchantItem;
+enchantItem=function(id){
+ if(level<3){toast('You need 3 experience levels');return}
+ if(!(inventory[id]||0)){toast('You do not have that item');return}
+ level-=3;durability[id]=Math.min((durability[id]||100)+Math.ceil((durability[id]||100)*.25),9999);
+ inventory[id+'_enchanted']=(inventory[id+'_enchanted']||0)+1;inventory[id]--;
+ drawHUD();saveSoon();openPanel('enchant');toast('Enchanted: improved durability');
+};
+const oldUpdateMobs=updateMobs;
+updateMobs=function(dt){
+ const before=health;oldUpdateMobs(dt);
+ if(health<before){const armor=(inventory.iron_chestplate?4:0)+(inventory.leather_chestplate?2:0)+(inventory.iron_helmet?2:0)+(inventory.leather_helmet?1:0);health=Math.min(20,health+Math.floor(armor/2));}
+};
+const oldTickSurvival=updateSurvival;
+updateSurvival=function(dt){oldTickSurvival(dt);};
+function solidAt(x,y,z){const t=getBlock(Math.floor(x),Math.floor(y),Math.floor(z));return !!t&&!['water','lava','leaves','wheat_crop','wheat_stage_0','wheat_stage_1','wheat_stage_2','wheat_stage_3','wheat_stage_4','wheat_stage_5','wheat_stage_6','portal','torch'].includes(t);}
+function collisionFree(x,y,z){return !solidAt(x,y-.85,z)&&!solidAt(x,y-.1,z)&&!solidAt(x,y+.65,z);}
 
 const clock=new THREE.Clock();
 function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.04);
