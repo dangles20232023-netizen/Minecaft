@@ -215,15 +215,7 @@ spawnMobs=function(){
  const kinds=['zombie','skeleton','spider','cow','sheep','pig','villager'];
  for(let i=0;i<21;i++){const x=Math.floor(rand(i*13,18,61)*50-25),z=Math.floor(rand(19,i*19,62)*50-25),kind=kinds[i%kinds.length],mesh=makeCreature(kind);mesh.position.set(x+.5,heightAt(x,z)+.6,z+.5);scene.add(mesh);mobs.push({mesh,x:x+.5,z:z+.5,hp:kind==='cow'||kind==='sheep'?4:3,kind,phase:rand(i,8)*6})}
 };
-['zombie','skeleton','spider','cow','sheep','pig','villager'];
- for(let i=0;i<18;i++){
-  const x=Math.floor(rand(i*13,18,61)*50-25),z=Math.floor(rand(19,i*19,62)*50-25),kind=kinds[i%kinds.length];
-  const colors={zombie:0x477d48,skeleton:0xd8d2bd,spider:0x292329,cow:0x5d4036,sheep:0xdedbd1,pig:0xe5a2a2,villager:0x9a7654};
-  const geo=kind==='spider'?new THREE.BoxGeometry(1.15,.45,1.15):new THREE.BoxGeometry(.75,1.25,.75);
-  const mesh=new THREE.Mesh(geo,mat(colors[kind]));mesh.position.set(x+.5,heightAt(x,z)+.65,z+.5);mesh.castShadow=true;scene.add(mesh);
-  mobs.push({mesh,x:x+.5,z:z+.5,hp:kind==='cow'||kind==='sheep'?4:3,kind,phase:rand(i,8)*6});
- }
-};
+// Removed an orphaned duplicate mob-spawn loop that referenced an out-of-scope variable and stopped the main script.
 const originalMine=mineOrAttack;
 mineOrAttack=function(){
  const hit=rayHit();if(!hit||hit.distance>6){return}
