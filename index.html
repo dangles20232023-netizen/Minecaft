@@ -28,13 +28,36 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 scene.add(new THREE.HemisphereLight(0xdaf1ff,0x59613b,1.9));
 const sun=new THREE.DirectionalLight(0xfff1d6,2.4);sun.position.set(-35,65,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-52;sun.shadow.camera.right=52;sun.shadow.camera.top=52;sun.shadow.camera.bottom=-52;sun.shadow.camera.near=.5;sun.shadow.camera.far=180;sun.shadow.bias=-.00018;sun.shadow.normalBias=.025;scene.add(sun);
 const textureCache=new Map();
-function blockTexture(hex){if(textureCache.has(hex))return textureCache.get(hex);const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');const n=parseInt(hex.toString(16).padStart(6,'0'),16),base=[(n>>16)&255,(n>>8)&255,n&255];for(let y=0;y<64;y+=4)for(let x=0;x<64;x+=4){const v=(Math.random()-.5)*48,edge=(x%16===0||y%16===0)?-5:0;g.fillStyle='rgb('+base.map(q=>Math.max(0,Math.min(255,Math.round(q+v+edge)))).join(',')+')';g.fillRect(x,y,4,4)}const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.generateMipmaps=true;textureCache.set(hex,tex);return tex}
-const mat=(c,extra={})=>new THREE.MeshStandardMaterial({map:blockTexture(c),color:0xffffff,roughness:.9,metalness:0,...extra});
+function blockTexture(hex,kind='stone'){
+ const cacheKey=kind+':'+hex;if(textureCache.has(cacheKey))return textureCache.get(cacheKey);
+ const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+ const n=parseInt(hex.toString(16).padStart(6,'0'),16),base=[(n>>16)&255,(n>>8)&255,n&255];
+ let seed=(n^kind.split('').reduce((a,ch)=>Math.imul(a^ch.charCodeAt(0),16777619)>>>0,2166136261))>>>0;
+ const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const fill=(x,y,w,h,delta=0)=>{g.fillStyle='rgb('+base.map(q=>clamp(Math.round(q+delta+(rnd()-.5)*34),0,255)).join(',')+')';g.fillRect(x,y,w,h)};
+ fill(0,0,64,64,0);
+ for(let y=0;y<64;y+=4)for(let x=0;x<64;x+=4)fill(x,y,4,4,(rnd()-.5)*65);
+ if(kind==='wood'||kind==='planks'||kind==='hay'){for(let y=3;y<64;y+=9){g.fillStyle='rgba(45,25,10,.28)';g.fillRect(0,y,64,2);g.fillStyle='rgba(255,220,150,.18)';g.fillRect(0,y+2,64,1)}}
+ if(kind==='stone'||kind.endsWith('_ore')||kind==='cobble'||kind==='gravel'){for(let i=0;i<38;i++){const x=Math.floor(rnd()*15)*4,y=Math.floor(rnd()*15)*4;g.fillStyle=kind.endsWith('_ore')?'rgba(220,190,130,.75)':'rgba(25,25,25,.28)';g.fillRect(x,y,4+rnd()*4,4+rnd()*4)}}
+ if(kind==='grass'){for(let i=0;i<55;i++){g.fillStyle=i%3?'rgba(30,90,20,.32)':'rgba(180,220,90,.42)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
+ if(kind==='dirt'||kind==='mud'||kind==='farmland'){for(let i=0;i<70;i++){g.fillStyle=i%2?'rgba(40,22,10,.28)':'rgba(220,170,100,.25)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
+ if(kind==='sand'||kind==='snow'||kind==='clay'){for(let i=0;i<100;i++){g.fillStyle=i%2?'rgba(255,255,255,.28)':'rgba(80,70,45,.12)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,2,2)}}
+ if(kind==='leaves'){for(let i=0;i<90;i++){g.fillStyle=i%2?'rgba(15,75,20,.42)':'rgba(155,210,65,.38)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
+ if(kind==='glass'||kind==='ice'){g.fillStyle='rgba(255,255,255,.4)';g.fillRect(8,8,5,48);g.fillRect(8,8,48,4)}
+ if(kind==='lava'){for(let i=0;i<60;i++){g.fillStyle=i%2?'rgba(255,235,40,.8)':'rgba(255,90,0,.7)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
+ if(kind==='wheat_crop'){for(let x=8;x<64;x+=12){g.fillStyle='#d6b34b';g.fillRect(x,12,3,50);g.fillRect(x-4,20,5,3);g.fillRect(x+2,28,5,3)}}
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.NearestFilter;tex.minFilter=THREE.NearestMipmapNearestFilter;tex.generateMipmaps=true;textureCache.set(cacheKey,tex);return tex
+}
+const mat=(c,extra={},kind='stone')=>new THREE.MeshStandardMaterial({map:blockTexture(c,kind),color:0xffffff,roughness:.9,metalness:0,...extra});
 const materials={
- grass:mat(0x69a943),dirt:mat(0x805332),stone:mat(0x858585),sand:mat(0xd8c27a),wood:mat(0x80552f),leaves:mat(0x347b36),
- planks:mat(0xb88a50),cobble:mat(0x696969),glass:mat(0x9bdde5,{transparent:true,opacity:.48}),water:mat(0x397fd1,{transparent:true,opacity:.68}),
- coal_ore:mat(0x4b4b4b),iron_ore:mat(0xb5a18a),gold_ore:mat(0xd6b43b),diamond_ore:mat(0x42d5cb),bedrock:mat(0x333333),
- crafting_table:mat(0x95612f),furnace:mat(0x555555),torch:mat(0xffc34e),wool:mat(0xd9d9d9)
+ grass:mat(0x69a943,{},'grass'),dirt:mat(0x805332,{},'dirt'),stone:mat(0x858585,{},'stone'),sand:mat(0xd8c27a,{},'sand'),wood:mat(0x80552f,{},'wood'),leaves:mat(0x347b36,{},'leaves'),
+ planks:mat(0xb88a50,{},'planks'),cobble:mat(0x696969,{},'cobble'),glass:mat(0x9bdde5,{transparent:true,opacity:.48},'glass'),water:mat(0x397fd1,{transparent:true,opacity:.68},'water'),
+ coal_ore:mat(0x4b4b4b,{},'coal_ore'),iron_ore:mat(0xb5a18a,{},'iron_ore'),gold_ore:mat(0xd6b43b,{},'gold_ore'),diamond_ore:mat(0x42d5cb,{},'diamond_ore'),bedrock:mat(0x333333,{},'bedrock'),
+ crafting_table:mat(0x95612f,{},'planks'),furnace:mat(0x555555,{},'stone'),torch:mat(0xffc34e,{},'torch'),wool:mat(0xd9d9d9,{},'wool'),
+ snow:mat(0xe8f2f5,{},'snow'),mud:mat(0x66513d,{},'mud'),gravel:mat(0x89847a,{},'gravel'),clay:mat(0x9aa9b2,{},'clay'),ice:mat(0x9bdde5,{transparent:true,opacity:.78},'ice'),
+ farmland:mat(0x765033,{},'farmland'),hay:mat(0xc9a83c,{},'hay'),lava:mat(0xf06418,{emissive:0xff3b00,emissiveIntensity:.45},'lava'),
+ wheat_crop:mat(0xc9a83c,{side:THREE.DoubleSide},'wheat_crop'),redstone_lamp:mat(0xd28a3d,{emissive:0x7a3b12,emissiveIntensity:.18},'redstone_lamp'),
+ redstone_lamp_off:mat(0x805b3c,{},'wood'),portal:mat(0x7137b8,{emissive:0x351078,emissiveIntensity:.35},'portal')
 };
 const blockIconPalettes={grass:['#579b35','#79bf43','#805332','#a16a3c'],dirt:['#805332','#9b6940','#674126'],stone:['#777','#999','#555'],sand:['#c8b36e','#e5d18b','#a99356'],wood:['#80552f','#a87845','#4d321f'],leaves:['#286d2e','#4b9b3c','#1b5124'],planks:['#a97943','#d0a265','#80532f'],cobble:['#555','#888','#3b3b3b'],glass:['#8bcbdc','#d9ffff','#4a9baa'],water:['#276dbd','#58a5e8','#174c91'],coal_ore:['#777','#303030','#111'],iron_ore:['#888','#b7a38e','#554c43'],gold_ore:['#8b7b42','#f1ce39','#72520e'],diamond_ore:['#458e91','#71f2e7','#17636b'],bedrock:['#333','#666','#171717'],crafting_table:['#85512b','#c58a4d','#51351f'],furnace:['#555','#888','#333'],wool:['#ddd','#fff','#aaa']};
 const blockIconCache=new Map();
