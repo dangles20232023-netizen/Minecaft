@@ -57,7 +57,20 @@ function blockTexture(hex,kind='stone'){
   for(let y=4;y<64;y+=10){g.fillStyle='rgba(45,24,10,.55)';g.fillRect(0,y,64,2);g.fillStyle='rgba(255,222,150,.3)';g.fillRect(0,y+2,64,2)}
   if(kind==='wood'){g.strokeStyle='rgba(45,25,12,.55)';g.beginPath();g.arc(32,32,13,0,Math.PI*2);g.stroke();g.beginPath();g.arc(32,32,7,0,Math.PI*2);g.stroke()}
  }
- if(kind==='leaves'){for(let i=0;i<100;i++){g.fillStyle=i%2?'rgba(13,76,22,.55)':'rgba(170,225,70,.55)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
+ if(kind.includes('leaves')){
+  const palettes={
+   leaves:['rgba(16,91,25,.8)','rgba(151,220,66,.82)'],
+   oak_leaves:['rgba(20,105,28,.82)','rgba(116,190,48,.82)'],
+   birch_leaves:['rgba(74,139,38,.82)','rgba(190,226,91,.82)'],
+   spruce_leaves:['rgba(9,66,43,.85)','rgba(45,128,77,.85)'],
+   jungle_leaves:['rgba(0,105,64,.84)','rgba(54,183,105,.84)'],
+   acacia_leaves:['rgba(81,111,30,.84)','rgba(170,184,60,.84)'],
+   dark_oak_leaves:['rgba(12,65,23,.86)','rgba(59,125,39,.86)'],
+   mangrove_leaves:['rgba(13,91,71,.84)','rgba(63,171,123,.84)']
+  },colors=palettes[kind]||palettes.leaves;
+  for(let i=0;i<140;i++){g.fillStyle=colors[i%2];g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}
+  for(let i=0;i<20;i++){g.fillStyle='rgba(255,230,130,.35)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}
+ }
  if(['sand','snow','clay'].includes(kind)){for(let i=0;i<115;i++){g.fillStyle=i%2?'rgba(255,255,255,.4)':'rgba(65,55,35,.16)';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,2,2)}}
  if(kind==='glass'||kind==='ice'){g.fillStyle='rgba(255,255,255,.55)';g.fillRect(8,8,5,48);g.fillRect(8,8,48,4)}
  if(kind==='lava'){for(let i=0;i<75;i++){g.fillStyle=i%2?'#ffe52e':'#ff6500';g.fillRect(Math.floor(rnd()*16)*4,Math.floor(rnd()*16)*4,4,4)}}
@@ -73,7 +86,12 @@ const materials={
  snow:mat(0xe8f2f5,{},'snow'),mud:mat(0x66513d,{},'mud'),gravel:mat(0x89847a,{},'gravel'),clay:mat(0x9aa9b2,{},'clay'),ice:mat(0x9bdde5,{transparent:true,opacity:.78},'ice'),
  farmland:mat(0x765033,{},'farmland'),hay:mat(0xc9a83c,{},'hay'),lava:mat(0xf06418,{emissive:0xff3b00,emissiveIntensity:.45},'lava'),
  wheat_crop:mat(0xc9a83c,{side:THREE.DoubleSide},'wheat_crop'),redstone_lamp:mat(0xd28a3d,{emissive:0x7a3b12,emissiveIntensity:.18},'redstone_lamp'),
- redstone_lamp_off:mat(0x805b3c,{},'wood'),portal:mat(0x7137b8,{emissive:0x351078,emissiveIntensity:.35},'portal')
+ redstone_lamp_off:mat(0x805b3c,{},'wood'),portal:mat(0x7137b8,{emissive:0x351078,emissiveIntensity:.35},'portal'),
+ oak_leaves:mat(0x347b36,{},'oak_leaves'),birch_leaves:mat(0x8cbd4c,{},'birch_leaves'),spruce_leaves:mat(0x205d42,{},'spruce_leaves'),
+ jungle_leaves:mat(0x15935a,{},'jungle_leaves'),acacia_leaves:mat(0x829d38,{},'acacia_leaves'),dark_oak_leaves:mat(0x24552b,{},'dark_oak_leaves'),
+ mangrove_leaves:mat(0x287d66,{},'mangrove_leaves'),
+ birch_wood:mat(0xd7c99a,{},'birch_wood'),spruce_wood:mat(0x76502e,{},'spruce_wood'),jungle_wood:mat(0x9a633b,{},'jungle_wood'),
+ netherrack:mat(0x9a4541,{},'netherrack'),end_stone:mat(0xd7d09a,{},'end_stone')
 };
 const blockIconPalettes={grass:['#579b35','#79bf43','#805332','#a16a3c'],dirt:['#805332','#9b6940','#674126'],stone:['#777','#999','#555'],sand:['#c8b36e','#e5d18b','#a99356'],wood:['#80552f','#a87845','#4d321f'],leaves:['#286d2e','#4b9b3c','#1b5124'],planks:['#a97943','#d0a265','#80532f'],cobble:['#555','#888','#3b3b3b'],glass:['#8bcbdc','#d9ffff','#4a9baa'],water:['#276dbd','#58a5e8','#174c91'],coal_ore:['#777','#303030','#111'],iron_ore:['#888','#b7a38e','#554c43'],gold_ore:['#8b7b42','#f1ce39','#72520e'],diamond_ore:['#458e91','#71f2e7','#17636b'],bedrock:['#333','#666','#171717'],crafting_table:['#85512b','#c58a4d','#51351f'],furnace:['#555','#888','#333'],wool:['#ddd','#fff','#aaa']};
 const blockIconCache=new Map();
@@ -109,8 +127,15 @@ function generateWorld(){
   if(h<4){for(let y=h+1;y<=4;y++)setBlock(x,y,z,'water')}
   const r=rand(x,z,3),treeChance=biome==='forest' ? 0.94 : biome==='swamp' ? 0.982 : biome==='plains' ? 0.982 : biome==='snow' ? 0.991 : biome==='mountains' ? 0.997 : 0.999;
   if(!beach&&r>treeChance&&Math.abs(x)>2&&Math.abs(z)>2){
-   for(let y=h+1;y<=h+4;y++)setBlock(x,y,z,'wood');
-   for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=3;dy<=5;dy++)if(Math.abs(dx)+Math.abs(dz)+(dy===5?1:0)<5&&!getBlock(x+dx,h+dy,z+dz))setBlock(x+dx,h+dy,z+dz,'leaves');
+   const treeRoll=rand(x*3,z*5,31),leaf=biome==='snow'?'spruce_leaves':biome==='swamp'?'mangrove_leaves':biome==='forest'?(treeRoll>.82?'dark_oak_leaves':treeRoll>.58?'birch_leaves':treeRoll>.28?'jungle_leaves':'oak_leaves'):treeRoll>.65?'acacia_leaves':'oak_leaves';
+   const trunk=leaf==='spruce_leaves'?'spruce_wood':leaf==='birch_leaves'?'birch_wood':leaf==='jungle_leaves'?'jungle_wood':'wood';
+   const trunkHeight=leaf==='spruce_leaves'?6:leaf==='jungle_leaves'?6:4;
+   for(let y=h+1;y<=h+trunkHeight;y++)setBlock(x,y,z,trunk);
+   const radius=leaf==='spruce_leaves'?2:leaf==='jungle_leaves'?3:2;
+   for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)for(let dy=trunkHeight-2;dy<=trunkHeight+1;dy++){
+    const taper=dy===trunkHeight+1?1:radius;
+    if(Math.abs(dx)+Math.abs(dz)<=taper+1&&!getBlock(x+dx,h+dy,z+dz))setBlock(x+dx,h+dy,z+dz,leaf);
+   }
   }
  }
  // Clear spawn and create a small starter chest-like supply pile.
