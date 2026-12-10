@@ -47,7 +47,7 @@ const itemInfo={
 const blockIds=new Set(['grass','dirt','stone','sand','wood','leaves','planks','cobble','glass','water','coal_ore','iron_ore','gold_ore','diamond_ore','bedrock','crafting_table','furnace','torch','wool']);
 const hotbarIds=['grass','dirt','stone','wood','planks','cobble','sand','torch','crafting_table'];
 let selected=0,inventory={},blocks=new Map(),meshes=[],mobs=[],particles=[],worldSeed=1,worldTime=.22,health=20,hunger=20,xp=0,level=0,gameStarted=false,locked=false,panelOpen=false,dayTick=0,lastDamage=0,saveTimer=0;
-const SIZE=64,HALF=SIZE/2,KEY=(x,y,z)=>x+','+y+','+z,parse=k=>k.split(',').map(Number),cube=new THREE.BoxGeometry(1,1,1);
+const SIZE=128,HALF=SIZE/2,KEY=(x,y,z)=>x+','+y+','+z,parse=k=>k.split(',').map(Number),cube=new THREE.BoxGeometry(1,1,1);
 const player={x:0,y:8,z:0,vy:0,ground:false,walk:0};
 const rand=(x,z,s=0)=>{let n=Math.sin(x*127.1+z*311.7+(s+worldSeed)*74.7)*43758.5453;return n-Math.floor(n)};
 function noise(x,z){return Math.sin(x*.12+worldSeed)*1.6+Math.cos(z*.14+worldSeed*.4)*1.7+Math.sin((x+z)*.065)*2.4+Math.cos((x-z)*.035)*1.2}
