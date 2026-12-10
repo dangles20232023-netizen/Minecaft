@@ -180,7 +180,7 @@ function rebuildWorld(){
   if(visible){const cx=Math.floor(x/16),cz=Math.floor(z/16);(groups[t+'|'+cx+'|'+cz]??=[]).push(k);}
  }
  const dummy=new THREE.Object3D();
- for(const [t,ks] of Object.entries(groups)){const material=materials[t]||materials.stone,mesh=new THREE.InstancedMesh(cube,material,ks.length);mesh.castShadow=t!=='water';mesh.receiveShadow=true;ks.forEach((k,i)=>{const [x,y,z]=parse(k);dummy.position.set(x+.5,y+.5,z+.5);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.userData.keys=ks;scene.add(mesh);meshes.push(mesh)}
+ for(const [groupKey,ks] of Object.entries(groups)){const [t]=groupKey.split('|');const material=materials[t]||materials.stone,mesh=new THREE.InstancedMesh(cube,material,ks.length);mesh.castShadow=t!=='water';mesh.receiveShadow=true;ks.forEach((k,i)=>{const [x,y,z]=parse(k);dummy.position.set(x+.5,y+.5,z+.5);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix)});mesh.instanceMatrix.needsUpdate=true;mesh.userData.keys=ks;scene.add(mesh);meshes.push(mesh)}
 }
 function drawHUD(){
  $('#coords').textContent='X '+Math.floor(player.x)+' · Y '+Math.floor(player.y)+' · Z '+Math.floor(player.z);
