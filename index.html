@@ -446,11 +446,37 @@ updateMobs=function(dt){
    else if(y>.85&&y<1.3){part.rotation.x=Math.sin(phase*5+(i%2)*Math.PI)*.24;}
    else if(y>1.3){part.rotation.x=Math.sin(phase*2.2)*.025;}
   });
+  const hostile=['zombie','skeleton','spider'].includes(m.kind);
+  const distance=Math.hypot(player.x-m.x,player.z-m.z);
+  const attacking=hostile&&(worldTime>.72||worldTime<.23)&&distance<2.25;
+  mesh.children.forEach((part,i)=>{
+   if(!part.userData.attackBase)part.userData.attackBase={x:part.rotation.x,y:part.rotation.y,z:part.rotation.z};
+   const base=part.userData.attackBase;
+   if(attacking&&m.kind!=='spider'&&Math.abs(part.position.x)>.35&&part.position.y>.8&&part.position.y<1.3){
+    const pulse=Math.max(0,Math.sin(performance.now()*.012));
+    part.rotation.x=base.x-1.05*pulse;
+    part.rotation.z=base.z+(part.position.x<0?-.18:.18)*pulse;
+   }else if(attacking&&m.kind==='spider'&&part.position.y<.5){
+    const pulse=Math.sin(performance.now()*.018+i*.9);
+    part.rotation.z=base.z+pulse*.32;
+   }
+  });
  }
  if(health<before){const armor=(inventory.iron_chestplate?4:0)+(inventory.leather_chestplate?2:0)+(inventory.iron_helmet?2:0)+(inventory.leather_helmet?1:0);health=Math.min(20,health+Math.floor(armor/2));}
 };
 const oldTickSurvival=updateSurvival;
 updateSurvival=function(dt){oldTickSurvival(dt);};
+// Small camera shake whenever health drops, regardless of the damage source.
+let observedHealth=health,damageShake=0;
+function updateDamageShake(dt){
+ if(health<observedHealth)damageShake=Math.min(.24,damageShake+.13);
+ observedHealth=health;
+ if(damageShake>0){
+  const t=performance.now()*.045,amount=damageShake;
+  renderer.domElement.style.transform=`translate(${Math.sin(t)*amount*18}px,${Math.cos(t*1.37)*amount*13}px)`;
+  damageShake=Math.max(0,damageShake-dt*.9);
+ }else renderer.domElement.style.transform='';
+}
 function solidAt(x,y,z){const t=getBlock(Math.floor(x),Math.floor(y),Math.floor(z));return !!t&&!['water','lava','wheat_crop','wheat_stage_0','wheat_stage_1','wheat_stage_2','wheat_stage_3','wheat_stage_4','wheat_stage_5','wheat_stage_6','portal','torch'].includes(t);}
 function collidesAt(x,eyeY,z){const minX=Math.floor(x-.29),maxX=Math.floor(x+.29),minZ=Math.floor(z-.29),maxZ=Math.floor(z+.29),minY=Math.floor(eyeY-1.62),maxY=Math.floor(eyeY+.18);for(let bx=minX;bx<=maxX;bx++)for(let bz=minZ;bz<=maxZ;bz++)for(let by=minY;by<=maxY;by++)if(solidAt(bx,by,bz))return true;return false}
 function groundSurface(x,z,feetY){let top=-Infinity;for(let bx=Math.floor(x-.29);bx<=Math.floor(x+.29);bx++)for(let bz=Math.floor(z-.29);bz<=Math.floor(z+.29);bz++)for(let by=Math.floor(feetY)-1;by<=Math.floor(feetY)+1;by++)if(solidAt(bx,by,bz)&&by+1<=feetY+.18&&by+1>top)top=by+1;return top}
@@ -470,8 +496,8 @@ function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.
   const floor=groundSurface(player.x,player.z,player.y-1.62);if(Number.isFinite(floor)&&player.y-1.62<floor){player.y=floor+1.62;player.vy=0;player.ground=true;if(fallStartY!==null){const drop=fallStartY-floor;const damage=Math.max(0,Math.floor(drop)-3);if(damage>0){health=Math.max(0,health-damage);drawHUD();toast('You took '+damage+' fall damage');}fallStartY=null;}}
   if(player.y<2){player.y=2;player.vy=0;player.ground=true;fallStartY=null}
   camera.position.set(player.x,player.y-(crouching?.48:0),player.z);$('#coords').textContent='X '+Math.floor(player.x)+' · Y '+Math.floor(player.y)+' · Z '+Math.floor(player.z);
-  updateMobs(dt);updateSurvival(dt);saveTimer+=dt;if(saveTimer>25){saveGame();saveTimer=0}
- }
+  updateMobs(dt);updateSurvival(dt);updateDamageShake(dt);saveTimer+=dt;if(saveTimer>25){saveGame();saveTimer=0}
+ }else{updateDamageShake(dt)}
  renderer.render(scene,camera);
 }
 generateWorld();tick();
