@@ -133,9 +133,14 @@ function generateWorld(){
    }
   }
  }
- // Clear spawn and create a small starter chest-like supply pile.
- for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){const h=heightAt(x,z);for(let y=h+1;y<h+4;y++)setBlock(x,y,z,null)}
- player.x=.5;player.z=.5;player.y=heightAt(0,0)+2;player.vy=0;health=20;hunger=20;xp=0;level=0;
+ // Clear spawn and create a guaranteed, level starter pad so the player always sees nearby terrain.
+ const spawnGround=heightAt(0,0);
+ for(let x=-5;x<=5;x++)for(let z=-5;z<=5;z++){
+  for(let y=spawnGround+1;y<=spawnGround+5;y++)setBlock(x,y,z,null);
+  setBlock(x,spawnGround,z,'grass');
+  for(let y=spawnGround-1;y>=spawnGround-2;y--)setBlock(x,y,z,'dirt');
+ }
+ player.x=.5;player.z=.5;player.y=spawnGround+2;player.vy=0;health=20;hunger=20;xp=0;level=0;
  inventory={grass:0,dirt:0,stone:0,sand:0,wood:0,leaves:0,planks:0,cobble:0,glass:0,water:0,coal_ore:0,iron_ore:0,gold_ore:0,diamond_ore:0,bedrock:0,crafting_table:0,furnace:0,torch:8,wool:0,stick:0,coal:0,iron_ingot:0,gold_ingot:0,diamond:0,wooden_pickaxe:0,stone_pickaxe:0,iron_pickaxe:0,wooden_sword:0,bread:3,apple:2,raw_meat:0,cooked_meat:0};
  rebuildWorld();spawnMobs();drawHUD();saveGame();
 }
@@ -198,7 +203,7 @@ addEventListener('wheel',e=>{selected=(selected+(e.deltaY>0?1:8))%9;drawHUD()},{
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(gameStarted&&!locked&&!panelOpen&&$('#overlay').style.display==='none')openPanel('pause')});
 document.addEventListener('mousemove',e=>{if(locked){camera.rotation.y-=e.movementX*.0022;camera.rotation.x=clamp(camera.rotation.x-e.movementY*.0022,-1.52,1.52)}});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());renderer.domElement.addEventListener('mousedown',e=>{if(!locked)return;if(e.button===0){const hand=$('#hand');hand.classList.remove('hit');void hand.offsetWidth;hand.classList.add('hit');if(!attackMob()){miningActive=true;hand.classList.add('swing')}}if(e.button===2)placeOrUse()});addEventListener('mouseup',e=>{if(e.button===0)stopMining()});addEventListener('blur',stopMining);
-let worldStarting=false;async function startGame(fresh){if(worldStarting)return;worldStarting=true;const menu=$('#menu'),loading=$('#loading'),buttons=[$('#newWorld'),$('#continueWorld'),$('#how')];buttons.forEach(b=>b.disabled=true);menu.style.display='none';loading.style.display='block';$('#overlay').style.display='flex';$('#loadingText').textContent=fresh?'Creating a new world…':'Loading your saved world…';try{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,80))));if(fresh){generateWorld()}else if(!loadGame()){$('#loadingText').textContent='No save found — generating a new world…';generateWorld();toast('No saved world found — created a new world')}camera.position.set(player.x,player.y,player.z);camera.rotation.set(-0.24,0,0);gameStarted=true;drawHUD();loading.style.display='none';$('#overlay').style.display='none';try{const lock=renderer.domElement.requestPointerLock();if(lock&&typeof lock.catch==='function')lock.catch(()=>toast('World ready. Click the game view to enable mouse controls'))}catch(e){toast('World ready. Click the game view to enable mouse controls')}}catch(err){console.error('Minecaft start error:',err);gameStarted=false;loading.style.display='none';menu.style.display='block';$('#overlay').style.display='flex';toast('Could not start world: '+(err&&err.message?err.message:String(err)))}finally{worldStarting=false;buttons.forEach(b=>b.disabled=false)}}
+let worldStarting=false;async function startGame(fresh){if(worldStarting)return;worldStarting=true;const menu=$('#menu'),loading=$('#loading'),buttons=[$('#newWorld'),$('#continueWorld'),$('#how')];buttons.forEach(b=>b.disabled=true);menu.style.display='none';loading.style.display='block';$('#overlay').style.display='flex';$('#loadingText').textContent=fresh?'Creating a new world…':'Loading your saved world…';try{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(resolve,80))));if(fresh){generateWorld()}else if(!loadGame()){$('#loadingText').textContent='No save found — generating a new world…';generateWorld();toast('No saved world found — created a new world')}camera.position.set(player.x,player.y,player.z);camera.rotation.set(-0.78,0,0);gameStarted=true;drawHUD();loading.style.display='none';$('#overlay').style.display='none';try{const lock=renderer.domElement.requestPointerLock();if(lock&&typeof lock.catch==='function')lock.catch(()=>toast('World ready. Click the game view to enable mouse controls'))}catch(e){toast('World ready. Click the game view to enable mouse controls')}}catch(err){console.error('Minecaft start error:',err);gameStarted=false;loading.style.display='none';menu.style.display='block';$('#overlay').style.display='flex';toast('Could not start world: '+(err&&err.message?err.message:String(err)))}finally{worldStarting=false;buttons.forEach(b=>b.disabled=false)}}
 $('#newWorld').onclick=()=>startGame(true);
 $('#continueWorld').onclick=()=>startGame(false);
 $('#how').onclick=()=>alert('WASD: move | Mouse: look | Space: jump | C: crouch | Ctrl: sprint | Left click: mine/attack | Right click: place | 1–9: hotbar | E: inventory and crafting | Esc: pause. Mine wood, craft planks and tools, gather ores, and build with blocks.');
